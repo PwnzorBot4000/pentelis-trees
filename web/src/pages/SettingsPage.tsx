@@ -3,7 +3,7 @@ import { httpsCallable } from 'firebase/functions';
 import { deleteObject, ref, uploadString } from 'firebase/storage';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../auth';
-import { Field, linesToList } from '../components/common';
+import { errorMessage, Field, linesToList } from '../components/common';
 import { db, functions, storage } from '../firebase';
 import { parseGeoFile } from '../map/geo';
 import type { Layer } from '../types';
@@ -29,7 +29,7 @@ function LayersSection({ layers }: { layers: Layer[] }) {
   const [preview, setPreview] = useState<EffisFeature[] | null>(null);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
 
   async function effisPreview() {
     setBusy(true);
@@ -39,7 +39,7 @@ function LayersSection({ layers }: { layers: Layer[] }) {
       setPreview(r.data.features);
       setChosen(new Set(r.data.features.slice(0, 1).map((f) => f.effisId)));
     } catch (err) {
-      setMsg((err as Error).message);
+      setMsg({ text: errorMessage(err), error: true });
     } finally {
       setBusy(false);
     }
@@ -49,10 +49,10 @@ function LayersSection({ layers }: { layers: Layer[] }) {
     setBusy(true);
     try {
       const r = await httpsCallable<object, { featureCount: number }>(functions, 'importEffisLayer')({ year, minAreaHa: minHa, fireIds: [...chosen] });
-      setMsg(`Εισήχθη επίπεδο με ${r.data.featureCount} περιμέτρους.`);
+      setMsg({ text: `Εισήχθη επίπεδο με ${r.data.featureCount} περιμέτρους.` });
       setPreview(null);
     } catch (err) {
-      setMsg((err as Error).message);
+      setMsg({ text: errorMessage(err), error: true });
     } finally {
       setBusy(false);
     }
@@ -78,10 +78,10 @@ function LayersSection({ layers }: { layers: Layer[] }) {
         name, kind: 'fire', year: y, source: `Αρχείο ${file.name}`, sourceUrl: null, storagePath,
         featureCount: 1, areaHa: null, visibleByDefault: true, createdAt: serverTimestamp(),
       });
-      setMsg('Το επίπεδο προστέθηκε.');
+      setMsg({ text: 'Το επίπεδο προστέθηκε.' });
       formEl.reset();
     } catch (err) {
-      setMsg((err as Error).message);
+      setMsg({ text: errorMessage(err), error: true });
     } finally {
       setBusy(false);
     }
@@ -144,7 +144,7 @@ function LayersSection({ layers }: { layers: Layer[] }) {
         </Field>
         <div className="actions"><button type="submit" disabled={busy}>Ανέβασμα</button></div>
       </form>
-      {msg && <p className="notice">{msg}</p>}
+      {msg && <p className={msg.error ? 'error' : 'notice'}>{msg.text}</p>}
     </section>
   );
 }
@@ -174,7 +174,7 @@ function MonitorSection() {
   useEffect(() => {
     httpsCallable<unknown, MonitorConfig>(functions, 'getMonitorConfig')()
       .then((r) => setCfg(r.data))
-      .catch((err) => setMsg(`Δεν φορτώθηκαν οι ρυθμίσεις: ${err.message}`));
+      .catch((err) => setMsg(`Δεν φορτώθηκαν οι ρυθμίσεις: ${errorMessage(err)}`));
   }, []);
 
   if (!cfg) return <section className="card"><h2>Αυτόματη παρακολούθηση πηγών</h2>{msg ? <p className="error">{msg}</p> : <p className="muted">Φόρτωση…</p>}</section>;
@@ -231,7 +231,7 @@ function AdminsSection() {
   const load = () =>
     httpsCallable<unknown, { admins: typeof admins }>(functions, 'listAdmins')()
       .then((r) => setAdmins(r.data.admins))
-      .catch((err) => setMsg(err.message));
+      .catch((err) => setMsg(errorMessage(err)));
   useEffect(() => {
     load();
   }, []);
@@ -244,7 +244,7 @@ function AdminsSection() {
       await load();
       await refresh();
     } catch (err) {
-      setMsg((err as Error).message);
+      setMsg(errorMessage(err));
     }
   }
 

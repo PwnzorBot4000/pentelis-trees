@@ -2,7 +2,7 @@ import { addDoc, collection, doc, serverTimestamp, updateDoc } from 'firebase/fi
 import { httpsCallable } from 'firebase/functions';
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '../auth';
-import { formatDate } from '../components/common';
+import { errorMessage, formatDate } from '../components/common';
 import { useTasks } from '../data/hooks';
 import { db, functions } from '../firebase';
 import { href } from '../route';
@@ -47,7 +47,7 @@ export function TasksPage({ areas }: { areas: Area[] }) {
         `Ειδήσεις: ${d.feeds.scanned} άρθρα, ${d.feeds.created} νέες · Περιοδικές/αυτοψίες: ${d.recurring} νέες`,
       );
     } catch (err) {
-      setRunResult(`Σφάλμα: ${(err as Error).message}`);
+      setRunResult(`Σφάλμα: ${errorMessage(err)}`);
     } finally {
       setRunning(false);
     }

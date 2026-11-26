@@ -49,3 +49,20 @@ export function formatDate(iso: string | null | undefined): string {
 export function linesToList(s: string): string[] {
   return s.split('\n').map((x) => x.trim()).filter(Boolean);
 }
+
+/** Κατανοητό μήνυμα για σφάλματα, ιδίως από callable functions (όπου το «internal» σημαίνει συνήθως ότι το αίτημα δεν έφτασε). */
+export function errorMessage(err: unknown): string {
+  const e = err as { code?: string; message?: string };
+  switch (e.code) {
+    case 'functions/internal':
+    case 'functions/unavailable':
+      return 'Δεν ήταν δυνατή η επικοινωνία με τον server (Cloud Functions). Αν επιμένει, δείτε docs/SETUP.md → «Σφάλμα internal / CORS».';
+    case 'functions/permission-denied':
+    case 'permission-denied':
+      return 'Δεν έχετε δικαίωμα. Αν μόλις γίνατε διαχειριστής, αποσυνδεθείτε και συνδεθείτε ξανά.';
+    case 'functions/unauthenticated':
+      return 'Απαιτείται σύνδεση.';
+    default:
+      return e.message ?? String(err);
+  }
+}
