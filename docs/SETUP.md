@@ -13,7 +13,12 @@
 
 1. **Firestore Database → Create database**, production mode, τοποθεσία **`europe-west1`** (ίδια με τις
    Functions — απαραίτητο για τους triggers).
-2. **Storage → Get started**, ίδια τοποθεσία.
+2. **Storage → Get started**, ίδια τοποθεσία. Μετά ρυθμίστε CORS, ώστε ο browser να μπορεί να διαβάσει τα
+   GeoJSON των επιπέδων (χωρίς αυτό οι περίμετροι πυρκαγιών δεν εμφανίζονται στον χάρτη). Αν το project ή
+   το domain σας έχει άλλο όνομα, διορθώστε πρώτα τα origins στο `storage-cors.json`:
+   ```sh
+   gcloud storage buckets update gs://<project-id>.firebasestorage.app --cors-file=storage-cors.json
+   ```
 3. **Authentication → Sign-in method → Google → Enable**. Στα *Authorized domains* προσθέστε το δικό σας
    domain αν χρησιμοποιήσετε άλλο από `<project>.web.app`.
 4. **Project settings → Your apps → Web app (</>)**: καταχωρίστε εφαρμογή και αντιγράψτε τις τιμές στο
@@ -43,6 +48,46 @@ npx firebase deploy             # rules, indexes, functions, hosting
 Η πρώτη ανάπτυξη Functions ενεργοποιεί αυτόματα τα APIs που χρειάζονται (Cloud Build, Artifact Registry,
 Cloud Scheduler, Eventarc). Αν αποτύχει με μήνυμα για δικαιώματα Eventarc/Pub/Sub, περιμένετε λίγα λεπτά
 και ξανατρέξτε το.
+
+### Σφάλμα «Access to bucket gcf-v2-sources-… denied»
+
+Σε νέα projects η Google δεν δίνει πλέον αυτόματα ρόλους στον default compute service account
+(`<PROJECT_NUMBER>-compute@developer.gserviceaccount.com`). Αυτός ο λογαριασμός κάνει το build των
+Functions, και τις εκτελεί. Ελέγξτε τι ρόλους έχει:
+
+```sh
+gcloud projects get-iam-policy <project-id> --flatten="bindings[].members" \
+  --filter="bindings.members:serviceAccount:<PROJECT_NUMBER>-compute@developer.gserviceaccount.com" \
+  --format="value(bindings.role)"
+```
+
+Αν δεν εμφανίζεται κανένας ρόλος (ή μόνο λίγοι), δώστε τους απαραίτητους και ξανατρέξτε το deploy:
+
+```sh
+gcloud auth login
+scripts/grant-function-roles.sh <project-id>
+npx firebase deploy --only functions
+```
+
+### Σφάλμα «internal» στην εφαρμογή / CORS 403 στην κονσόλα
+
+Αν οι κλήσεις προς `https://europe-west1-<project>.cloudfunctions.net/...` αποτυγχάνουν με 403 και
+«CORS header missing», το Cloud Run απορρίπτει το αίτημα πριν φτάσει στον κώδικα: λείπει ο `allUsers`
+ως invoker. (Δεν είναι κενό ασφαλείας· οι functions ελέγχουν μόνες τους σύνδεση και ρόλο.)
+
+```sh
+gcloud run services get-iam-policy importeffislayer --region europe-west1 --project <project-id>
+scripts/allow-public-callables.sh <project-id>
+```
+
+Αν το script αποτύχει με «…do not belong to a permitted customer», ο οργανισμός σας (Google Workspace)
+επιβάλλει την πολιτική *Domain restricted sharing*. Δύο λύσεις:
+
+- **Χωρίς διαχειριστή οργανισμού:** `scripts/allow-public-callables.sh <project-id> --no-iam`
+  (απενεργοποιεί τον έλεγχο IAM του Cloud Run μόνο για αυτές τις 5 functions). Ελέγξτε μετά από κάθε
+  `firebase deploy --only functions` ότι η εφαρμογή λειτουργεί· αν όχι, ξανατρέξτε το.
+- **Με διαχειριστή οργανισμού:** IAM & Admin → Organization Policies → *Domain restricted sharing*
+  (`iam.allowedPolicyMemberDomains`) → override για το project με «Allow all», και μετά το script χωρίς `--no-iam`.
 
 ## 5. Πρώτος διαχειριστής
 
