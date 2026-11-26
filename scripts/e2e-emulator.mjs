@@ -81,6 +81,8 @@ execFileSync('node', [new URL('./set-admin.mjs', import.meta.url).pathname, admi
 await signOut(auth);
 await signInWithEmailAndPassword(auth, adminEmail, password);
 check('set-admin δίνει ρόλο διαχειριστή', (await auth.currentUser.getIdTokenResult(true)).claims.admin === true);
+// Χωρίς ανάλυση AI εδώ: δεν θέλουμε χρεώσεις, και οι αναλύσεις καθυστερούν τους υπόλοιπους triggers στον emulator
+await setDoc(doc(db, 'config', 'monitor'), { ai: { enabled: false } }, { merge: true });
 
 check('getMonitorConfig', (await call('getMonitorConfig')).data.diavgeia.searchTerms.length > 0);
 
@@ -100,14 +102,14 @@ check('δεύτερη εκτέλεση δεν διπλασιάζει εργασ�
 // Έγκριση αναφοράς → γεγονός, δημόσια φωτογραφία, ενημερωμένη κατάσταση
 await updateDoc(doc(db, 'submissions', subRef.id), { status: 'approved', areaId: 'demo-polygon', reviewedBy: auth.currentUser.uid, reviewedAt: serverTimestamp() });
 let event;
-for (let i = 0; i < 30 && !event?.exists(); i++) {
+for (let i = 0; i < 120 && !event?.exists(); i++) {
   await sleep(500);
   event = await getDoc(doc(db, 'areas', 'demo-polygon', 'events', `sub-${subRef.id}`));
 }
 check('έγκριση δημιουργεί γεγονός με δημόσια φωτογραφία',
   event?.exists() && event.data().type === 'verification' && event.data().photos?.[0]?.path?.startsWith('public/photos/'));
 let summary;
-for (let i = 0; i < 20; i++) {
+for (let i = 0; i < 60; i++) {
   await sleep(500);
   summary = (await getDoc(doc(db, 'areas', 'demo-polygon'))).data().summary;
   if (summary?.lastVerification?.date === '2026-11-20') break;
