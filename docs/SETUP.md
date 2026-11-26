@@ -1,0 +1,92 @@
+# Εγκατάσταση στο Google Cloud / Firebase
+
+Εκτιμώμενο κόστος για αυτόν τον όγκο: πρακτικά 0 € (δωρεάν όρια Firestore, Functions, Hosting, Maps).
+Χρειάζεται όμως λογαριασμός χρέωσης (πλάνο Blaze) για Functions, Cloud Scheduler και Storage.
+
+## 1. Project
+
+1. https://console.firebase.google.com → **Add project** (π.χ. `pentelis-trees`). Το Google Analytics δεν χρειάζεται.
+2. **Upgrade → Blaze** και σύνδεση λογαριασμού χρέωσης.
+3. Google Cloud Console → **Billing → Budgets & alerts**: προϋπολογισμός π.χ. 5 € με ειδοποιήσεις στο 50/90/100%.
+
+## 2. Υπηρεσίες Firebase
+
+1. **Firestore Database → Create database**, production mode, τοποθεσία **`europe-west1`** (ίδια με τις
+   Functions — απαραίτητο για τους triggers).
+2. **Storage → Get started**, ίδια τοποθεσία.
+3. **Authentication → Sign-in method → Google → Enable**. Στα *Authorized domains* προσθέστε το δικό σας
+   domain αν χρησιμοποιήσετε άλλο από `<project>.web.app`.
+4. **Project settings → Your apps → Web app (</>)**: καταχωρίστε εφαρμογή και αντιγράψτε τις τιμές στο
+   `web/.env.local` (`VITE_FIREBASE_*`), με `VITE_USE_EMULATORS=false`.
+
+## 3. Google Maps
+
+1. Google Cloud Console (ίδιο project) → **APIs & Services → Library → Maps JavaScript API → Enable**.
+2. **Credentials → Create credentials → API key**, και μετά **Edit**:
+   - *Application restrictions*: Websites → `https://<project>.web.app/*`, `https://<project>.firebaseapp.com/*`,
+     `http://localhost:5173/*`
+   - *API restrictions*: μόνο Maps JavaScript API
+3. **APIs & Services → Maps JavaScript API → Quotas**: ημερήσιο όριο φορτώσεων χάρτη (π.χ. 300/ημέρα),
+   ώστε να μην ξεπεραστεί ποτέ το δωρεάν μηνιαίο όριο.
+4. Το κλειδί μπαίνει στο `web/.env.local` ως `VITE_GOOGLE_MAPS_API_KEY`. Είναι δημόσιο (φαίνεται στον
+   browser)· η προστασία είναι οι περιορισμοί του βήματος 2.
+
+## 4. Ανάπτυξη
+
+```sh
+npm run install:all
+npx firebase login
+npx firebase use --add          # διαλέξτε το project, alias: default
+npx firebase deploy             # rules, indexes, functions, hosting
+```
+
+Η πρώτη ανάπτυξη Functions ενεργοποιεί αυτόματα τα APIs που χρειάζονται (Cloud Build, Artifact Registry,
+Cloud Scheduler, Eventarc). Αν αποτύχει με μήνυμα για δικαιώματα Eventarc/Pub/Sub, περιμένετε λίγα λεπτά
+και ξανατρέξτε το.
+
+## 5. Πρώτος διαχειριστής
+
+1. Ανοίξτε την εφαρμογή και συνδεθείτε μία φορά με τον λογαριασμό Google σας.
+2. Από το τερματικό:
+   ```sh
+   gcloud auth application-default login
+   npm run set-admin -- you@example.com --project <project-id>
+   ```
+3. Αποσύνδεση και σύνδεση στην εφαρμογή. Οι επόμενοι διαχειριστές ορίζονται από **Ρυθμίσεις → Διαχειριστές**.
+
+## 6. Αρχικά δεδομένα (μέσα από την εφαρμογή)
+
+1. **Ρυθμίσεις → Επίπεδα → Εισαγωγή από EFFIS**: έτος 2024 → αναζήτηση → επιλέξτε την πυρκαγιά της
+   11/08/2024 (~10.971 ha) → εισαγωγή.
+2. Προαιρετικά: παλαιότερες πυρκαγιές (EFFIS από 2016, ή αρχεία για παλαιότερες) για να φαίνονται οι
+   επανειλημμένα καμένες εκτάσεις.
+3. **Λίστα δράσεων → Έλεγχος πηγών τώρα**.
+
+## 7. Προαιρετικά
+
+### NDVI μέσω Google Earth Engine (δωρεάν για μη εμπορική χρήση)
+
+1. https://code.earthengine.google.com/register → καταχώριση του **ίδιου** Cloud project για μη εμπορική χρήση.
+2. Ενεργοποίηση **Earth Engine API** στο project.
+3. IAM: στον service account των Functions (`<PROJECT_NUMBER>-compute@developer.gserviceaccount.com`)
+   δώστε τους ρόλους **Earth Engine Resource Viewer** και **Service Usage Consumer**.
+4. `functions/.env`: `NDVI_ENABLED=true` και `npx firebase deploy --only functions`.
+
+Ο κώδικας του NDVI (`functions/src/ndvi.ts`) δεν έχει δοκιμαστεί σε πραγματικό λογαριασμό Earth Engine.
+Ελέγξτε τα logs της `monthlyNdvi` μετά την πρώτη εκτέλεση. Για χειροκίνητη εκτέλεση: Cloud Scheduler →
+`firebase-schedule-monthlyNdvi-europe-west1` → Force run.
+
+### Sentinel-2 ανά μήνα (Copernicus Data Space)
+
+1. Λογαριασμός στο https://dataspace.copernicus.eu.
+2. Sentinel Hub Dashboard → **Configuration Utility → New configuration** (π.χ. από το πρότυπο
+   «Simple Sentinel-2 L2A»), με layer `TRUE_COLOR`.
+3. Το *Instance ID* μπαίνει στο `web/.env.local` ως `VITE_CDSE_INSTANCE_ID` (και `VITE_CDSE_LAYER` αν
+   το layer έχει άλλο όνομα). Μετά: `npx firebase deploy --only hosting`.
+
+Το υπόβαθρο εμφανίζεται ως «Sentinel-2 ανά μήνα» με επιλογή μήνα. Δεν έχει δοκιμαστεί με πραγματικό instance.
+
+### Google Alerts
+
+https://www.google.com/alerts → π.χ. «αναδάσωση Πεντέλη» → *Εμφάνιση επιλογών* → *Παράδοση σε: Ροή RSS*.
+Επικολλήστε τον σύνδεσμο της ροής στις **Ρυθμίσεις → Ροές ειδήσεων**.

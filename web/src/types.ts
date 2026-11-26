@@ -1,0 +1,126 @@
+// Αντίγραφο του functions/src/types.ts για τον browser — κρατήστε τα συγχρονισμένα.
+import type { Timestamp } from 'firebase/firestore';
+import type { Geometry } from 'geojson';
+
+export type EventType = 'planting' | 'seeding' | 'commitment' | 'verification' | 'note';
+export type VerificationMethod = 'eyewitness' | 'drone' | 'satellite' | 'official';
+export type VerificationOutcome = 'confirmed' | 'partial' | 'failed';
+export type AreaStatus = 'planted' | 'committed' | 'unassigned';
+export type Precision = 'exact' | 'approximate';
+
+export interface Photo {
+  path: string;
+  lat?: number;
+  lng?: number;
+}
+
+export interface AreaSummary {
+  status: AreaStatus;
+  organizations: string[];
+  plantCount: number;
+  lastPlantingDate: string | null;
+  commitmentUntil: string | null;
+  lastVerification: { date: string; method: VerificationMethod | null; outcome: VerificationOutcome | null } | null;
+  eventCount: number;
+}
+
+export interface AreaDoc {
+  name: string;
+  description?: string | null;
+  municipality?: string | null;
+  precision: Precision;
+  /** GeoJSON geometry ως κείμενο (το Firestore δεν δέχεται εμφωλευμένους πίνακες) */
+  geometry: string;
+  summary?: AreaSummary;
+  ndvi?: { preFire: number | null; postFire: number | null; current: number | null; currentWindow: [string, string] };
+  createdAt?: Timestamp;
+  createdBy?: string;
+}
+
+export interface Area extends AreaDoc {
+  id: string;
+  geom: Geometry;
+}
+
+export interface AreaEvent {
+  id: string;
+  type: EventType;
+  date: string;
+  endDate?: string | null;
+  organization?: string | null;
+  species?: string | null;
+  count?: number | null;
+  method?: VerificationMethod | null;
+  outcome?: VerificationOutcome | null;
+  description?: string | null;
+  sourceUrl?: string | null;
+  photos?: Photo[];
+  submissionId?: string | null;
+}
+
+export interface Layer {
+  id: string;
+  name: string;
+  kind: 'fire' | 'reference';
+  year: number | null;
+  source: string;
+  sourceUrl?: string | null;
+  storagePath: string;
+  featureCount: number;
+  areaHa: number | null;
+  visibleByDefault: boolean;
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  body: string;
+  source: 'diavgeia' | 'feed' | 'recurring' | 'stale' | 'geometry' | 'manual';
+  url: string | null;
+  areaId: string | null;
+  status: 'open' | 'done' | 'dismissed';
+  createdAt?: Timestamp;
+}
+
+export interface Submission {
+  id: string;
+  kind: 'verification' | 'planting' | 'other';
+  areaId: string | null;
+  location: string | null;
+  observedDate: string;
+  outcome?: VerificationOutcome | null;
+  method?: VerificationMethod | null;
+  organization?: string | null;
+  count?: number | null;
+  description: string;
+  photoPaths: string[];
+  photoLocations: ({ lat: number; lng: number } | null)[];
+  submittedBy: string;
+  submitterName: string | null;
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt?: Timestamp;
+}
+
+export const EVENT_LABELS: Record<EventType, string> = {
+  planting: 'Δενδροφύτευση',
+  seeding: 'Σποροφύτευση',
+  commitment: 'Δέσμευση/παραχώρηση',
+  verification: 'Επιβεβαίωση',
+  note: 'Σημείωση',
+};
+export const STATUS_LABELS: Record<AreaStatus, string> = {
+  planted: 'Φυτεμένη',
+  committed: 'Δεσμευμένη',
+  unassigned: 'Χωρίς φύτευση/δέσμευση',
+};
+export const METHOD_LABELS: Record<VerificationMethod, string> = {
+  eyewitness: 'Αυτόπτης',
+  drone: 'Drone',
+  satellite: 'Δορυφόρος',
+  official: 'Επίσημη πηγή',
+};
+export const OUTCOME_LABELS: Record<VerificationOutcome, string> = {
+  confirmed: 'Τα φυτά υπάρχουν',
+  partial: 'Μερική επιβίωση',
+  failed: 'Δεν βρέθηκαν / ξεράθηκαν',
+};

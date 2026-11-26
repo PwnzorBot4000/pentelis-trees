@@ -1,0 +1,269 @@
+import { deleteDoc, doc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
+import { deleteObject, ref, uploadString } from 'firebase/storage';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useAuth } from '../auth';
+import { Field, linesToList } from '../components/common';
+import { db, functions, storage } from '../firebase';
+import { parseGeoFile } from '../map/geo';
+import type { Layer } from '../types';
+
+export function SettingsPage({ layers }: { layers: Layer[] }) {
+  return (
+    <div className="page-inner">
+      <h1>Ρυθμίσεις</h1>
+      <LayersSection layers={layers} />
+      <MonitorSection />
+      <AdminsSection />
+    </div>
+  );
+}
+
+// --- Επίπεδα ------------------------------------------------------------------
+
+interface EffisFeature { effisId: string; fireDate: string; areaHa: number; commune: string }
+
+function LayersSection({ layers }: { layers: Layer[] }) {
+  const [year, setYear] = useState(new Date().getFullYear());
+  const [minHa, setMinHa] = useState(50);
+  const [preview, setPreview] = useState<EffisFeature[] | null>(null);
+  const [chosen, setChosen] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  async function effisPreview() {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await httpsCallable<object, { features: EffisFeature[] }>(functions, 'importEffisLayer')({ year, minAreaHa: minHa, dryRun: true });
+      setPreview(r.data.features);
+      setChosen(new Set(r.data.features.slice(0, 1).map((f) => f.effisId)));
+    } catch (err) {
+      setMsg((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function effisImport() {
+    setBusy(true);
+    try {
+      const r = await httpsCallable<object, { featureCount: number }>(functions, 'importEffisLayer')({ year, minAreaHa: minHa, fireIds: [...chosen] });
+      setMsg(`Εισήχθη επίπεδο με ${r.data.featureCount} περιμέτρους.`);
+      setPreview(null);
+    } catch (err) {
+      setMsg((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function upload(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const formEl = e.currentTarget;
+    const form = new FormData(formEl);
+    const file = form.get('file') as File;
+    const name = String(form.get('name') ?? '').trim();
+    const y = Number(form.get('year')) || null;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const geometry = await parseGeoFile(file);
+      const id = crypto.randomUUID();
+      const storagePath = `public/layers/${id}.geojson`;
+      await uploadString(ref(storage, storagePath), JSON.stringify({
+        type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry }],
+      }), 'raw', { contentType: 'application/geo+json' });
+      await setDoc(doc(db, 'layers', id), {
+        name, kind: 'fire', year: y, source: `Αρχείο ${file.name}`, sourceUrl: null, storagePath,
+        featureCount: 1, areaHa: null, visibleByDefault: true, createdAt: serverTimestamp(),
+      });
+      setMsg('Το επίπεδο προστέθηκε.');
+      formEl.reset();
+    } catch (err) {
+      setMsg((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(l: Layer) {
+    if (!confirm(`Διαγραφή του επιπέδου «${l.name}»;`)) return;
+    await deleteDoc(doc(db, 'layers', l.id));
+    await deleteObject(ref(storage, l.storagePath)).catch(() => undefined);
+  }
+
+  return (
+    <section className="card">
+      <h2>Επίπεδα πυρκαγιών</h2>
+      <p className="muted">
+        Το πιο πρόσφατο επίπεδο θεωρείται «η τελευταία πυρκαγιά» και χρησιμοποιείται στον υπολογισμό κάλυψης.
+        Παλαιότερες πυρκαγιές βοηθούν να φανούν οι εκτάσεις που έχουν καεί επανειλημμένα.
+      </p>
+      <ul className="plain">
+        {[...layers].sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).map((l) => (
+          <li key={l.id}>
+            <strong>{l.name}</strong> <span className="muted">· {l.source}{l.areaHa ? ` · ${Math.round(l.areaHa).toLocaleString('el-GR')} ha` : ''}</span>{' '}
+            <button className="link danger" onClick={() => remove(l)}>Διαγραφή</button>
+          </li>
+        ))}
+        {layers.length === 0 && <li className="muted">Δεν υπάρχουν επίπεδα.</li>}
+      </ul>
+
+      <h3>Εισαγωγή από EFFIS (Copernicus)</h3>
+      <div className="row">
+        <Field label="Έτος"><input type="number" min={2016} value={year} onChange={(e) => setYear(Number(e.target.value))} /></Field>
+        <Field label="Ελάχιστο εμβαδόν (ha)"><input type="number" min={0} value={minHa} onChange={(e) => setMinHa(Number(e.target.value))} /></Field>
+      </div>
+      <div className="actions"><button className="secondary" onClick={effisPreview} disabled={busy}>Αναζήτηση πυρκαγιών στην περιοχή</button></div>
+      {preview && (
+        <div>
+          {preview.length === 0 && <p className="muted">Δεν βρέθηκαν πυρκαγιές.</p>}
+          {preview.map((f) => (
+            <label key={f.effisId} className="check">
+              <input type="checkbox" checked={chosen.has(f.effisId)} onChange={() => setChosen((s) => {
+                const n = new Set(s);
+                if (n.has(f.effisId)) n.delete(f.effisId); else n.add(f.effisId);
+                return n;
+              })} />
+              {f.fireDate.slice(0, 10)} · {f.commune} · {f.areaHa.toLocaleString('el-GR')} ha
+            </label>
+          ))}
+          {preview.length > 0 && <div className="actions"><button onClick={effisImport} disabled={busy || chosen.size === 0}>Εισαγωγή επιλεγμένων</button></div>}
+        </div>
+      )}
+
+      <h3>Ανέβασμα περιμέτρου από αρχείο</h3>
+      <form className="form" onSubmit={upload}>
+        <div className="row">
+          <Field label="Όνομα"><input name="name" required placeholder="π.χ. Πυρκαγιά 2018" /></Field>
+          <Field label="Έτος"><input name="year" type="number" min={1950} /></Field>
+        </div>
+        <Field label="Αρχείο" hint="GeoJSON (WGS84), KML ή GPX — π.χ. από Copernicus EMS ή το Αστεροσκοπείο Αθηνών">
+          <input name="file" type="file" required accept=".geojson,.json,.kml,.gpx" />
+        </Field>
+        <div className="actions"><button type="submit" disabled={busy}>Ανέβασμα</button></div>
+      </form>
+      {msg && <p className="notice">{msg}</p>}
+    </section>
+  );
+}
+
+// --- Παρακολούθηση πηγών ------------------------------------------------------
+
+interface MonitorConfig {
+  diavgeia: { enabled: boolean; searchTerms: string[]; placeKeywords: string[]; topicKeywords: string[]; alwaysInclude: string[]; lookbackDays: number };
+  feeds: { enabled: boolean; urls: string[]; keywords: string[] };
+  staleVerificationMonths: number;
+}
+
+function ListField({ label, value, onChange, hint }: { label: string; value: string[]; onChange: (v: string[]) => void; hint?: string }) {
+  const [text, setText] = useState(value.join('\n'));
+  useEffect(() => setText(value.join('\n')), [value]);
+  return (
+    <Field label={label} hint={hint ?? 'Ένα ανά γραμμή'}>
+      <textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => onChange(linesToList(text))} />
+    </Field>
+  );
+}
+
+function MonitorSection() {
+  const [cfg, setCfg] = useState<MonitorConfig | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    httpsCallable<unknown, MonitorConfig>(functions, 'getMonitorConfig')()
+      .then((r) => setCfg(r.data))
+      .catch((err) => setMsg(`Δεν φορτώθηκαν οι ρυθμίσεις: ${err.message}`));
+  }, []);
+
+  if (!cfg) return <section className="card"><h2>Αυτόματη παρακολούθηση πηγών</h2>{msg ? <p className="error">{msg}</p> : <p className="muted">Φόρτωση…</p>}</section>;
+
+  const d = cfg.diavgeia;
+  const f = cfg.feeds;
+  async function save() {
+    await setDoc(doc(db, 'config', 'monitor'), cfg!);
+    setMsg('Αποθηκεύτηκε.');
+  }
+
+  return (
+    <section className="card form">
+      <h2>Αυτόματη παρακολούθηση πηγών</h2>
+      <p className="muted">Ο έλεγχος τρέχει κάθε πρωί και ανοίγει εργασίες στη «Λίστα δράσεων».</p>
+
+      <h3>Διαύγεια</h3>
+      <label className="check"><input type="checkbox" checked={d.enabled} onChange={(e) => setCfg({ ...cfg, diavgeia: { ...d, enabled: e.target.checked } })} /> Ενεργή</label>
+      <ListField label="Όροι αναζήτησης (στο θέμα της απόφασης)" value={d.searchTerms} onChange={(v) => setCfg({ ...cfg, diavgeia: { ...d, searchTerms: v } })} />
+      <div className="row">
+        <ListField label="Τόποι" value={d.placeKeywords} onChange={(v) => setCfg({ ...cfg, diavgeia: { ...d, placeKeywords: v } })} hint="Αρχή λέξης, χωρίς τόνους" />
+        <ListField label="Θέματα" value={d.topicKeywords} onChange={(v) => setCfg({ ...cfg, diavgeia: { ...d, topicKeywords: v } })} hint="Αρχή λέξης, χωρίς τόνους" />
+      </div>
+      <p className="hint">Μια απόφαση κρατιέται αν το θέμα της περιέχει κάποιον τόπο <em>και</em> κάποιο θέμα, ή κάποια από τις παρακάτω φράσεις.</p>
+      <ListField label="Πάντα σχετικές φράσεις" value={d.alwaysInclude} onChange={(v) => setCfg({ ...cfg, diavgeia: { ...d, alwaysInclude: v } })} />
+      <Field label="Αναζήτηση στις τελευταίες (ημέρες)">
+        <input type="number" min={1} max={365} value={d.lookbackDays} onChange={(e) => setCfg({ ...cfg, diavgeia: { ...d, lookbackDays: Number(e.target.value) } })} />
+      </Field>
+
+      <h3>Ροές ειδήσεων (RSS / Atom)</h3>
+      <label className="check"><input type="checkbox" checked={f.enabled} onChange={(e) => setCfg({ ...cfg, feeds: { ...f, enabled: e.target.checked } })} /> Ενεργές</label>
+      <ListField label="Διευθύνσεις ροών" value={f.urls} onChange={(v) => setCfg({ ...cfg, feeds: { ...f, urls: v } })}
+        hint="Ένα ανά γραμμή. Για Google Alerts: δημιουργήστε ειδοποίηση με «Παράδοση σε: Ροή RSS» και επικολλήστε τον σύνδεσμο." />
+      <ListField label="Λέξεις-κλειδιά" value={f.keywords} onChange={(v) => setCfg({ ...cfg, feeds: { ...f, keywords: v } })} />
+
+      <h3>Αυτοψίες</h3>
+      <Field label="Εργασία αυτοψίας μετά από (μήνες χωρίς επιβεβαίωση)">
+        <input type="number" min={1} value={cfg.staleVerificationMonths} onChange={(e) => setCfg({ ...cfg, staleVerificationMonths: Number(e.target.value) })} />
+      </Field>
+      <div className="actions"><button onClick={save}>Αποθήκευση ρυθμίσεων</button></div>
+      {msg && <p className="notice">{msg}</p>}
+    </section>
+  );
+}
+
+// --- Διαχειριστές ---------------------------------------------------------------
+
+function AdminsSection() {
+  const { user, refresh } = useAuth();
+  const [admins, setAdmins] = useState<{ uid: string; email: string | null; name: string | null }[]>([]);
+  const [email, setEmail] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const load = () =>
+    httpsCallable<unknown, { admins: typeof admins }>(functions, 'listAdmins')()
+      .then((r) => setAdmins(r.data.admins))
+      .catch((err) => setMsg(err.message));
+  useEffect(() => {
+    load();
+  }, []);
+
+  async function setRole(targetEmail: string, admin: boolean) {
+    setMsg(null);
+    try {
+      await httpsCallable(functions, 'setAdminRole')({ email: targetEmail, admin });
+      setEmail('');
+      await load();
+      await refresh();
+    } catch (err) {
+      setMsg((err as Error).message);
+    }
+  }
+
+  return (
+    <section className="card">
+      <h2>Διαχειριστές</h2>
+      <ul className="plain">
+        {admins.map((a) => (
+          <li key={a.uid}>
+            {a.name ?? a.email} <span className="muted">{a.email}</span>{' '}
+            {a.uid !== user?.uid && a.email && <button className="link danger" onClick={() => setRole(a.email!, false)}>Αφαίρεση</button>}
+          </li>
+        ))}
+      </ul>
+      <form className="actions" onSubmit={(e) => { e.preventDefault(); setRole(email, true); }}>
+        <input type="email" required placeholder="email (έχει συνδεθεί ήδη μία φορά)" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <button type="submit">Προσθήκη διαχειριστή</button>
+      </form>
+      {msg && <p className="error">{msg}</p>}
+    </section>
+  );
+}

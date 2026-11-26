@@ -1,0 +1,66 @@
+rules_version = '2';
+
+// Ρόλοι:
+//  - επισκέπτης (χωρίς σύνδεση): διαβάζει τον χάρτη
+//  - συνδεδεμένος χρήστης: υποβάλλει αναφορές αυτόπτη (προς έγκριση)
+//  - διαχειριστής (custom claim admin=true): όλα τα υπόλοιπα
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return signedIn() && request.auth.token.admin == true;
+    }
+    function isShortString(v, max) {
+      return v is string && v.size() <= max;
+    }
+
+    match /areas/{areaId} {
+      allow read: if true;
+      allow write: if isAdmin();
+
+      match /events/{eventId} {
+        allow read: if true;
+        allow write: if isAdmin();
+      }
+      // Γράφεται μόνο από Cloud Functions (Earth Engine)
+      match /ndvi/{period} {
+        allow read: if true;
+        allow write: if false;
+      }
+    }
+
+    match /layers/{layerId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /submissions/{submissionId} {
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.submittedBy == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'kind', 'areaId', 'location', 'observedDate', 'outcome', 'method',
+          'organization', 'count', 'description', 'photoPaths', 'photoLocations',
+          'submittedBy', 'submitterName', 'status', 'createdAt'
+        ])
+        && request.resource.data.submittedBy == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.kind in ['verification', 'planting', 'other']
+        && isShortString(request.resource.data.description, 4000)
+        && request.resource.data.photoPaths is list
+        && request.resource.data.photoPaths.size() <= 6;
+      allow update, delete: if isAdmin();
+    }
+
+    match /tasks/{taskId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /config/{configId} {
+      allow read, write: if isAdmin();
+    }
+  }
+}
