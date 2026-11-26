@@ -8,3 +8,4 @@ web/.env.local
 emulator-data/
 functions/.env.local
 service-account*.json
+*.tsbuildinfo
