@@ -7,6 +7,7 @@ import { errorMessage, Field, linesToList } from '../components/common';
 import { useDoc } from '../data/hooks';
 import { db, functions, storage } from '../firebase';
 import { parseGeoFile } from '../map/geo';
+import { region } from '../region';
 import type { Layer } from '../types';
 
 export function SettingsPage({ layers }: { layers: Layer[] }) {
@@ -202,9 +203,10 @@ function MonitorSection() {
       </div>
       <p className="hint">Μια απόφαση κρατιέται αν το θέμα της περιέχει κάποιον τόπο <em>και</em> κάποιο θέμα, ή κάποια από τις παρακάτω φράσεις.</p>
       <ListField label="Πάντα σχετικές φράσεις" value={d.alwaysInclude} onChange={(v) => setCfg({ ...cfg, diavgeia: { ...d, alwaysInclude: v } })} />
-      <Field label="Αναζήτηση στις τελευταίες (ημέρες)">
+      <Field label="Πρώτος έλεγχος: αναρτήσεις των τελευταίων (ημέρες)" hint="Οι επόμενοι έλεγχοι συνεχίζουν από τον τελευταίο επιτυχημένο.">
         <input type="number" min={1} max={365} value={d.lookbackDays} onChange={(e) => setCfg({ ...cfg, diavgeia: { ...d, lookbackDays: Number(e.target.value) } })} />
       </Field>
+      <DiavgeiaBackfill />
 
       <h3>Ροές ειδήσεων (RSS / Atom)</h3>
       <label className="check"><input type="checkbox" checked={f.enabled} onChange={(e) => setCfg({ ...cfg, feeds: { ...f, enabled: e.target.checked } })} /> Ενεργές</label>
@@ -237,6 +239,58 @@ function MonitorSection() {
       <div className="actions"><button onClick={save}>Αποθήκευση ρυθμίσεων</button></div>
       {msg && <p className="notice">{msg}</p>}
     </section>
+  );
+}
+
+interface MonitorState {
+  diavgeiaCheckedUntil?: string;
+  backfill?: { from: string; to: string; months: number; done: number; current?: string; running: boolean; scanned: number; created: number; errors: number };
+}
+
+/** Αναζήτηση στη Διαύγεια προς τα πίσω, ανά μήνα ανάρτησης. */
+function DiavgeiaBackfill() {
+  const state = useDoc<MonitorState>('config/monitorState');
+  const [from, setFrom] = useState(region.fire.date);
+  const [to, setTo] = useState(new Date().toISOString().slice(0, 10));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const b = state?.backfill;
+
+  async function run() {
+    setBusy(true);
+    setError(null);
+    try {
+      await httpsCallable(functions, 'backfillDiavgeiaNow', { timeout: 1_800_000 })({ from, to });
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card">
+      <strong>Αναζήτηση προς τα πίσω</strong>
+      <p className="hint">
+        Ψάχνει αποφάσεις που αναρτήθηκαν στο διάστημα (και εκδόθηκαν έως 6 μήνες νωρίτερα), ανά μήνα. Οι νέες
+        εργασίες <em>δεν</em> αναλύονται αυτόματα με AI — αναλύστε τες μία-μία από τη Λίστα δράσεων. Διαρκεί
+        μερικά λεπτά· οι εργασίες εμφανίζονται όσο προχωρά.
+        {state?.diavgeiaCheckedUntil && ` Τελευταίος καθημερινός έλεγχος: ${state.diavgeiaCheckedUntil}.`}
+      </p>
+      <div className="row">
+        <Field label="Από"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
+        <Field label="Έως"><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+      </div>
+      <div className="actions"><button className="secondary" onClick={run} disabled={busy}>{busy ? 'Αναζήτηση…' : 'Αναζήτηση'}</button></div>
+      {b && (
+        <p className={b.errors ? 'error' : 'notice'}>
+          {b.running ? `${busy ? 'Σε εξέλιξη' : 'Σε εξέλιξη ή διακόπηκε'}: μήνας ${b.done + 1} από ${b.months}${b.current ? ` (${b.current})` : ''}` : `Ολοκληρώθηκε (${b.from} – ${b.to})`}
+          {` · ${b.scanned} αποφάσεις, ${b.created} νέες εργασίες`}
+          {b.errors ? ` · ${b.errors} αναζητήσεις απέτυχαν — ξανατρέξτε την αναζήτηση (οι υπάρχουσες εργασίες δεν διπλασιάζονται)` : ''}
+        </p>
+      )}
+      {error && <p className="error">{error}</p>}
+    </div>
   );
 }
 

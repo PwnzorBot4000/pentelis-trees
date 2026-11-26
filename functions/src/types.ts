@@ -60,4 +60,6 @@ export interface Task {
   status: 'open' | 'done' | 'dismissed';
   /** ΑΔΑ για εργασίες από τη Διαύγεια */
   ada?: string;
+  /** Να μην αναλυθεί αυτόματα με AI (π.χ. από αναζήτηση προς τα πίσω) */
+  skipAi?: boolean;
 }

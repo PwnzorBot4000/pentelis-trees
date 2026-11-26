@@ -40,11 +40,12 @@ export function TasksPage({ areas, onPropose }: { areas: Area[]; onPropose: (dra
     setRunResult(null);
     try {
       const r = await httpsCallable<unknown, {
-        diavgeia: { scanned: number; created: number }; feeds: { scanned: number; created: number }; recurring: number;
+        diavgeia: { scanned: number; created: number; errors: number; from: string | null }; feeds: { scanned: number; created: number }; recurring: number;
       }>(functions, 'runMonitorsNow', { timeout: 300_000 })();
       const d = r.data;
       setRunResult(
-        `Διαύγεια: ${d.diavgeia.scanned} αποφάσεις, ${d.diavgeia.created} νέες εργασίες · ` +
+        `Διαύγεια${d.diavgeia.from ? ` (αναρτήσεις από ${d.diavgeia.from})` : ''}: ${d.diavgeia.scanned} αποφάσεις, ${d.diavgeia.created} νέες εργασίες` +
+        `${d.diavgeia.errors ? ` — ${d.diavgeia.errors} αναζητήσεις απέτυχαν, θα ξαναγίνουν στον επόμενο έλεγχο` : ''} · ` +
         `Ειδήσεις: ${d.feeds.scanned} άρθρα, ${d.feeds.created} νέες · Περιοδικές/αυτοψίες: ${d.recurring} νέες`,
       );
     } catch (err) {

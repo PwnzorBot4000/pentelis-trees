@@ -12,6 +12,7 @@ export interface MonitorConfig {
     topicKeywords: string[];
     /** ...ή αν περιέχει κάποια από αυτές τις φράσεις. */
     alwaysInclude: string[];
+    /** Αν δεν υπάρχει προηγούμενος έλεγχος, πόσες ημέρες πίσω να ψάξει ο πρώτος. */
     lookbackDays: number;
   };
   feeds: {
@@ -36,7 +37,7 @@ export const DEFAULT_CONFIG: MonitorConfig = {
     enabled: region.monitor.diavgeia.enabled,
     searchTerms: region.monitor.diavgeia.searchTerms,
     placeKeywords: region.monitor.diavgeia.placeKeywords,
-    topicKeywords: ['αναδασ', 'δενδροφυτ', 'φυτευ', 'φυτευτ', 'σποροφυτ', 'πυροπληκτ', 'καμεν', 'αποκατασταση δασ', 'αποκατασταση των καμεν'],
+    topicKeywords: ['αναδασ', 'δενδροφυτ', 'φυτευ', 'φυτευτ', 'σποροφυτ', 'καμεν', 'αποκατασταση δασ', 'αποκατασταση των καμεν'],
     alwaysInclude: region.monitor.diavgeia.alwaysInclude,
     lookbackDays: 30,
   },

@@ -8,6 +8,7 @@ export interface RegionConfig {
   forestService: string;
   map: { center: { lat: number; lng: number }; zoom: number };
   municipalities: string[];
+  fire: { date: string };
 }
 
 export const region = data as unknown as RegionConfig;

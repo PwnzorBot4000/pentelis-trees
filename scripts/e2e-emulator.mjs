@@ -99,6 +99,16 @@ const rerun = await call('runMonitorsNow');
 check('δεύτερη εκτέλεση δεν διπλασιάζει εργασίες',
   rerun.data.diavgeia.created === 0 && rerun.data.feeds.created === 0 && rerun.data.recurring === 0, JSON.stringify(rerun.data));
 
+// Καθημερινός έλεγχος με ημερομηνία ανάρτησης: η Αγία Μαρίνα εκδόθηκε 26/10/2026 αλλά αναρτήθηκε 17/11/2026
+const am = await getDocs(query(collection(db, 'tasks'), where('ada', '==', '96ΨΩ4653Π8-ΕΘΙ')));
+check('καθημερινός έλεγχος βρίσκει καθυστερημένη ανάρτηση', am.docs.length === 1);
+
+// Αναζήτηση προς τα πίσω: κήρυξη αναδασωτέας 7.874 στρ. (πυρκαγιά 2024), έκδοση 06/12/2024, ανάρτηση 04/02/2025
+const backfill = await call('backfillDiavgeiaNow', { from: '2025-01-25', to: '2025-02-10' });
+check('αναζήτηση προς τα πίσω', backfill.data.months === 2 && backfill.data.errors === 0, JSON.stringify(backfill.data));
+const old = await getDocs(query(collection(db, 'tasks'), where('ada', '==', '6Κ5Μ4653Π8-ΜΧ6')));
+check('βρέθηκε η κήρυξη του 2025, σημαδεμένη χωρίς AI', old.docs.length === 1 && old.docs[0].data().skipAi === true);
+
 // Έγκριση αναφοράς → γεγονός, δημόσια φωτογραφία, ενημερωμένη κατάσταση
 await updateDoc(doc(db, 'submissions', subRef.id), { status: 'approved', areaId: 'demo-polygon', reviewedBy: auth.currentUser.uid, reviewedAt: serverTimestamp() });
 let event;

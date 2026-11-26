@@ -7,7 +7,7 @@ import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { logger } from 'firebase-functions';
 import { requireAdmin } from './layers.js';
 import { loadConfig } from './monitor/config.js';
-import { checkDiavgeia } from './monitor/diavgeia.js';
+import { backfillDiavgeia, checkDiavgeiaSinceLastRun } from './monitor/runs.js';
 import { checkFeeds } from './monitor/feeds.js';
 import { createRecurringTasks } from './recurring.js';
 
@@ -20,7 +20,7 @@ export { setAdminRole, listAdmins } from './roles.js';
 
 async function runMonitors() {
   const cfg = await loadConfig();
-  const [diavgeia, feeds] = await Promise.all([checkDiavgeia(cfg.diavgeia), checkFeeds(cfg.feeds)]);
+  const [diavgeia, feeds] = await Promise.all([checkDiavgeiaSinceLastRun(cfg.diavgeia), checkFeeds(cfg.feeds)]);
   const recurring = await createRecurringTasks(cfg.staleVerificationMonths);
   return { diavgeia, feeds, recurring };
 }
@@ -36,6 +36,24 @@ export const runMonitorsNow = onCall({ timeoutSeconds: 300 }, async (req) => {
   return runMonitors();
 });
 
+/**
+ * Αναζήτηση στη Διαύγεια προς τα πίσω (π.χ. από την ημερομηνία της πυρκαγιάς). Οι εργασίες που
+ * δημιουργούνται δεν αναλύονται αυτόματα με AI· αναλύονται μία-μία με το κουμπί της εργασίας.
+ */
+export const backfillDiavgeiaNow = onCall({ timeoutSeconds: 1800, memory: '512MiB' }, async (req) => {
+  requireAdmin(req);
+  const { from, to } = (req.data ?? {}) as { from?: string; to?: string };
+  const isDate = (s?: string) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
+  if (!isDate(from) || (to && !isDate(to))) throw new HttpsError('invalid-argument', 'Ημερομηνίες σε μορφή ΕΕΕΕ-ΜΜ-ΗΗ');
+  const range = {
+    from: new Date(from!),
+    to: new Date((to ? Date.parse(to) : Date.now()) + 86_400_000), // συμπεριλαμβάνεται η τελευταία ημέρα
+  };
+  if (range.from >= range.to) throw new HttpsError('invalid-argument', 'Η αρχή πρέπει να είναι πριν το τέλος');
+  const cfg = await loadConfig();
+  return backfillDiavgeia(cfg.diavgeia, range);
+});
+
 /** Οι τρέχουσες ρυθμίσεις παρακολούθησης (αποθηκευμένες + προεπιλογές), για τη σελίδα Ρυθμίσεων. */
 export const getMonitorConfig = onCall(async (req) => {
   requireAdmin(req);
@@ -46,6 +64,7 @@ export const getMonitorConfig = onCall(async (req) => {
 export const onTaskCreated = onDocumentCreated({ document: 'tasks/{taskId}', timeoutSeconds: 300, memory: '512MiB' }, async (event) => {
   const source = event.data?.get('source');
   if (source !== 'diavgeia' && source !== 'feed') return;
+  if (event.data?.get('skipAi') === true) return;
   const cfg = await loadConfig();
   if (!cfg.ai.enabled) return;
   const { analyzeTask } = await import('./ai/analyze.js');
