@@ -5,7 +5,7 @@
   "scripts": {
     "install:all": "npm install && npm --prefix functions install && npm --prefix web install",
     "build": "npm --prefix functions run build && npm --prefix web run build",
-    "emulators": "npm --prefix functions run build && firebase emulators:start --import=./emulator-data --export-on-exit=./emulator-data",
+    "emulators": "npm --prefix functions run build && firebase emulators:start --project demo-pentelis-trees --import=./emulator-data --export-on-exit=./emulator-data",
     "seed": "node scripts/seed-emulator.mjs",
     "dev": "npm --prefix web run dev",
     "set-admin": "node scripts/set-admin.mjs",
