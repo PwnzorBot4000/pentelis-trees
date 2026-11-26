@@ -33,9 +33,20 @@ export interface AreaDoc {
   /** GeoJSON geometry ως κείμενο (το Firestore δεν δέχεται εμφωλευμένους πίνακες) */
   geometry: string;
   summary?: AreaSummary;
-  ndvi?: { preFire: number | null; postFire: number | null; current: number | null; currentWindow: [string, string] };
+  /** Παλιά μορφή (preFire/postFire) μέχρι τον επόμενο υπολογισμό· η νέα έχει series */
+  ndvi?: Partial<NdviSummary>;
   createdAt?: Timestamp;
   createdBy?: string;
+}
+
+/** Εποχική σύγκριση NDVI (functions/src/ndvi-series.ts) */
+export interface NdviSummary {
+  current: number | null;
+  currentWindow: [string, string];
+  baseline: { mean: number; min: number; max: number; years: number[] } | null;
+  difference: number | null;
+  series: { year: number; value: number | null }[];
+  fireYear: number;
 }
 
 export interface Area extends AreaDoc {

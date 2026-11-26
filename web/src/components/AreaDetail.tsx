@@ -2,10 +2,12 @@ import { collection, deleteDoc, doc, getDocs, writeBatch } from 'firebase/firest
 import { useState } from 'react';
 import { useAuth } from '../auth';
 import { useAreaEvents } from '../data/hooks';
-import { db } from '../firebase';
+import { httpsCallable } from 'firebase/functions';
+import { db, functions } from '../firebase';
 import { areaCenter, formatStremmata, geometryArea, verificationState } from '../map/geo';
-import { EVENT_LABELS, METHOD_LABELS, OUTCOME_LABELS, type Area, type AreaEvent } from '../types';
-import { formatDate, Photo, StatusBadge, VerificationBadge } from './common';
+import { EVENT_LABELS, METHOD_LABELS, OUTCOME_LABELS, type Area, type AreaEvent, type NdviSummary } from '../types';
+import { errorMessage, formatDate, Photo, StatusBadge, VerificationBadge } from './common';
+import { NdviChart } from './NdviChart';
 import { EventForm } from './EventForm';
 
 interface Props {
@@ -23,6 +25,20 @@ export function AreaDetail({ area, onBack, onEdit, onReport }: Props) {
   const s = area.summary;
   const center = areaCenter(area.geom);
   const m2 = geometryArea(area.geom);
+  const [ndviBusy, setNdviBusy] = useState(false);
+  const [ndviError, setNdviError] = useState<string | null>(null);
+
+  async function computeNdvi() {
+    setNdviBusy(true);
+    setNdviError(null);
+    try {
+      await httpsCallable(functions, 'computeNdviNow', { timeout: 300_000 })({ areaId: area.id });
+    } catch (err) {
+      setNdviError(errorMessage(err));
+    } finally {
+      setNdviBusy(false);
+    }
+  }
 
   async function remove() {
     if (!confirm(`Διαγραφή της έκτασης «${area.name}» και όλου του ιστορικού της;`)) return;
@@ -69,16 +85,19 @@ export function AreaDetail({ area, onBack, onEdit, onReport }: Props) {
             </dd>
           </>
         )}
-        {area.ndvi && (
-          <>
-            <dt>Βλάστηση (NDVI)</dt>
-            <dd>
-              πριν {area.ndvi.preFire ?? '—'} → μετά {area.ndvi.postFire ?? '—'} → τώρα {area.ndvi.current ?? '—'}
-              <span className="hint">Sentinel-2, μέσος όρος έκτασης. Δείχνει γενική ανάκαμψη, όχι μεμονωμένα φυντάνια.</span>
-            </dd>
-          </>
-        )}
       </dl>
+
+      {area.ndvi?.series ? (
+        <NdviChart ndvi={area.ndvi as NdviSummary} />
+      ) : area.ndvi ? (
+        <p className="hint">Ο NDVI θα υπολογιστεί ξανά με εποχική σύγκριση στον επόμενο μηνιαίο υπολογισμό.</p>
+      ) : null}
+      {isAdmin && area.precision === 'exact' && area.geom.type !== 'Point' && (
+        <p className="hint">
+          <button className="link" onClick={computeNdvi} disabled={ndviBusy}>{ndviBusy ? 'Υπολογισμός NDVI…' : 'Υπολογισμός NDVI τώρα'}</button>
+          {ndviError && <span className="error"> {ndviError}</span>}
+        </p>
+      )}
 
       <div className="actions">
         <a className="button secondary" target="_blank" rel="noreferrer"

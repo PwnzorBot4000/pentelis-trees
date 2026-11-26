@@ -82,6 +82,22 @@ export const analyzeTaskNow = onCall({ timeoutSeconds: 300, memory: '512MiB' }, 
   return { ok: true };
 });
 
+/** Κουμπί «Υπολογισμός NDVI» σε μια έκταση (π.χ. μόλις αποκτήσει όρια). */
+export const computeNdviNow = onCall({ timeoutSeconds: 300, memory: '1GiB' }, async (req) => {
+  requireAdmin(req);
+  if (!NDVI_ENABLED.value()) throw new HttpsError('failed-precondition', 'Ο NDVI είναι απενεργοποιημένος (NDVI_ENABLED=false)');
+  const { areaId } = (req.data ?? {}) as { areaId?: string };
+  if (!areaId) throw new HttpsError('invalid-argument', 'Λείπει το areaId');
+  const { computeAreaNdvi } = await import('./ndvi.js');
+  try {
+    if (!(await computeAreaNdvi(areaId))) throw new HttpsError('failed-precondition', 'Ο NDVI χρειάζεται έκταση με όρια (πολύγωνο)');
+  } catch (err) {
+    if (err instanceof HttpsError) throw err;
+    throw new HttpsError('internal', `Earth Engine: ${(err as Error).message}`);
+  }
+  return { ok: true };
+});
+
 /** Μηνιαίος υπολογισμός NDVI, 2η του μήνα. */
 export const monthlyNdvi = onSchedule(
   { schedule: '0 5 2 * *', timeZone: 'Europe/Athens', timeoutSeconds: 540, memory: '1GiB' },

@@ -13,10 +13,10 @@ export type Part = { text: string } | { inlineData: { mimeType: string; data: st
 /**
  * Κλήση Gemini μέσω Vertex AI (global endpoint — τα νεότερα μοντέλα δεν διατίθενται σε
  * περιφερειακά endpoints) με δομημένη απάντηση JSON. Ταυτοποίηση με τον service account των functions.
- * Στους emulators ορίστε VERTEX_PROJECT στο functions/.env.local.
+ * Στους emulators ορίστε CLOUD_PROJECT στο functions/.env.local.
  */
 export async function generateJson<T>(model: string, parts: Part[], schema: object): Promise<{ data: T; usage: Usage }> {
-  const project = process.env.VERTEX_PROJECT || (await auth.getProjectId());
+  const project = process.env.CLOUD_PROJECT || process.env.VERTEX_PROJECT || (await auth.getProjectId());
   const token = await auth.getAccessToken();
   const url = `https://aiplatform.googleapis.com/v1/projects/${project}/locations/global/publishers/google/models/${encodeURIComponent(model)}:generateContent`;
   const body = JSON.stringify({

@@ -2,7 +2,7 @@
  * Δοκιμή της ανάλυσης AI με πραγματικό Gemini (κοστίζει λίγα σεντς) σε πραγματικές αποφάσεις της Διαύγειας.
  *
  * Προϋποθέσεις: emulators σε λειτουργία, `gcloud auth application-default login`, και στο
- * functions/.env.local: VERTEX_PROJECT=<project με ενεργό Vertex AI>.
+ * functions/.env.local: CLOUD_PROJECT=<project με ενεργό Vertex AI>.
  * Χρήση: npm run test:ai
  */
 import { execFileSync } from 'node:child_process';

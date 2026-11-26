@@ -11,7 +11,7 @@
 |---|---|
 | `region.json` | **Όλες** οι τιμές που αφορούν την περιοχή (χάρτης, bbox, πυρκαγιά, δήμοι, όροι Διαύγειας). Ποτέ σκληροκωδικοποιημένα «Πεντέλη» στον κώδικα. |
 | `web/` | Εφαρμογή (React 18, Vite, `@vis.gl/react-google-maps`, turf). Σελίδες: χάρτης, Λίστα δράσεων, Αναφορές, Ρυθμίσεις. |
-| `functions/` | Cloud Functions 2nd gen, Node 22, ESM, `europe-west1`. `src/monitor/` (Διαύγεια, RSS, καθημερινός έλεγχος, αναζήτηση προς τα πίσω), `src/ai/` (Gemini, έλεγχος ΕΓΣΑ87), `effis.ts`, `ndvi.ts`, `summary.ts`, `submissions.ts`, `recurring.ts`. |
+| `functions/` | Cloud Functions 2nd gen, Node 22, ESM, `europe-west1`. `src/monitor/` (Διαύγεια, RSS, καθημερινός έλεγχος, αναζήτηση προς τα πίσω), `src/ai/` (Gemini, έλεγχος ΕΓΣΑ87), `effis.ts`, `ndvi.ts` + `ndvi-series.ts` (NDVI με εποχική σύγκριση), `summary.ts`, `submissions.ts`, `recurring.ts`. |
 | `scripts/` | seed/e2e για emulators, `set-admin`, scripts IAM για νέα GCP projects. |
 | `data/sample-areas.json` | Δείγμα δεδομένων Πεντέλης μόνο για τους emulators. |
 | `firestore.rules`, `storage.rules` | Ρόλοι: επισκέπτης (ανάγνωση), συνδεδεμένος (αναφορές αυτοπτών), διαχειριστής (custom claim `admin`). |
@@ -50,6 +50,8 @@ npx --prefix web tsc -b             # έλεγχος τύπων web (ή: npm --p
 - **Google Maps Drawing Library**: έχει καταργηθεί· η σχεδίαση είναι δική μας (`DrawingTool` στο `MapView.tsx`).
 - **StrictMode**: αντικείμενα του Google Maps (π.χ. `google.maps.Data`) δημιουργούνται σε `useEffect` με cleanup, όχι σε ref κατά το render.
 - **Emulators και triggers**: ο functions emulator μπορεί να καθυστερήσει triggers πίσω από άλλες εκτελέσεις (π.χ. αναλύσεις AI). Οι δοκιμές περιμένουν έως 60 s.
+- **NDVI και εποχικότητα**: συγκρίνετε πάντα ίδιο ημερολογιακό παράθυρο μεταξύ ετών· σύγκριση καλοκαιριού με φθινόπωρο δείχνει ψευδή «ανάκαμψη».
+- **`web/.env.local`** έχει συνήθως τη ρύθμιση παραγωγής του χρήστη· για emulators δώστε `VITE_*` ως μεταβλητές περιβάλλοντος (βλ. skill), μην το αλλάζετε.
 - **Νέα GCP projects**: ο default compute service account δεν έχει ρόλους, οι callables χρειάζονται `allUsers` invoker, το bucket χρειάζεται CORS. Λύσεις στο `docs/SETUP.md` και στα `scripts/*.sh`.
 - **Το `pkill -f <μοτίβο>`** ταιριάζει και το ίδιο το shell που το εκτελεί. Για να σταματήσετε emulators: `pgrep -f "[f]irebase emulators:start"` κ.λπ. και `kill` ανά PID.
 - **zsh**: το `"$var:κάτι"` ερμηνεύεται ως modifier της μεταβλητής — γράφετε `"${var}:κάτι"` (π.χ. σε URL του Vertex `…/models/${m}:generateContent`).

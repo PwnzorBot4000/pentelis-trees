@@ -133,6 +133,20 @@ legend { font-weight: 600; padding: 0 0.3rem; }
 .timeline li.ev-verification::before { background: #1565c0; }
 .timeline li.ev-declaration::before { background: #6d4c41; }
 .ai { border-left: 3px solid #7e57c2; background: var(--bg-soft); padding: 0.5rem 0.75rem; border-radius: 6px; margin: 0.5rem 0; }
+.ndvi { margin: 0.75rem 0; padding: 0.6rem 0.75rem; background: var(--bg-soft); border-radius: 8px; }
+.ndvi figcaption { display: flex; flex-direction: column; gap: 0.15rem; font-size: 0.9rem; }
+.ndvi svg { width: 100%; height: auto; display: block; margin: 0.4rem 0; overflow: visible; }
+.ndvi-grid line { stroke: var(--border); stroke-width: 1; }
+.ndvi-grid text, .ndvi-axis { fill: var(--muted); font-size: 10px; }
+.ndvi-band { fill: var(--muted); opacity: 0.18; }
+.ndvi-fire { font-size: 10px; }
+.ndvi-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.ndvi-dot { fill: var(--accent); stroke: var(--bg-soft); stroke-width: 2; }
+.ndvi-hit { fill: transparent; cursor: default; }
+.ndvi g:focus { outline: none; }
+.ndvi-label { fill: var(--fg); font-size: 11px; font-weight: 600; paint-order: stroke; stroke: var(--bg-soft); stroke-width: 3px; }
+.ndvi-table { border-collapse: collapse; font-size: 0.85rem; margin-top: 0.3rem; }
+.ndvi-table th, .ndvi-table td { padding: 0.15rem 0.6rem; border-bottom: 1px solid var(--border); text-align: left; }
 .ai .ok { color: var(--accent); }
 .ai .warn { color: #b26a00; }
 .ai dl { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.75rem; margin: 0.4rem 0; }

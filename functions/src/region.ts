@@ -7,7 +7,7 @@ export interface RegionConfig {
   reforestationDirectorate: string;
   municipalities: string[];
   bbox: [minLon: number, minLat: number, maxLon: number, maxLat: number];
-  fire: { date: string; name: string; ndviPreFire: [string, string]; ndviPostFire: [string, string] };
+  fire: { date: string; name: string };
   monitor: {
     diavgeia: { enabled: boolean; searchTerms: string[]; placeKeywords: string[]; alwaysInclude: string[] };
     feeds: string[];

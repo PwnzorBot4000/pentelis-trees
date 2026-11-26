@@ -117,9 +117,13 @@ scripts/allow-public-callables.sh <project-id>
    δώστε τους ρόλους **Earth Engine Resource Viewer** και **Service Usage Consumer**.
 4. `functions/.env`: `NDVI_ENABLED=true` και `npx firebase deploy --only functions`.
 
-Ο κώδικας του NDVI (`functions/src/ndvi.ts`) δεν έχει δοκιμαστεί σε πραγματικό λογαριασμό Earth Engine.
-Ελέγξτε τα logs της `monthlyNdvi` μετά την πρώτη εκτέλεση. Για χειροκίνητη εκτέλεση: Cloud Scheduler →
-`firebase-schedule-monthlyNdvi-europe-west1` → Force run.
+Υπολογίζεται μόνο για εκτάσεις με **ακριβή όρια** (πολύγωνο). Ο μηνιαίος υπολογισμός τρέχει τη 2η κάθε
+μήνα· για μια νέα έκταση υπάρχει κουμπί «Υπολογισμός NDVI τώρα» στη σελίδα της (διαχειριστές). Χειροκίνητη
+εκτέλεση για όλες: Cloud Scheduler → `firebase-schedule-monthlyNdvi-europe-west1` → Force run· στα logs της
+`monthlyNdvi` εμφανίζεται «NDVI ενημερώθηκε» με τον αριθμό εκτάσεων (0 = καμία έκταση με όρια).
+
+Τοπικά (emulators): `gcloud auth application-default login` και `CLOUD_PROJECT=<project-id>` στο
+`functions/.env.local`.
 
 ### Ανάλυση εγγράφων με AI (Gemini μέσω Vertex AI)
 
@@ -144,7 +148,7 @@ scripts/allow-public-callables.sh <project-id>
 `europe-west1`. Αυτό σημαίνει ότι η επεξεργασία μπορεί να γίνει εκτός ΕΕ· τα έγγραφα είναι ούτως ή άλλως
 δημόσια (Διαύγεια, ειδήσεις).
 
-Τοπική δοκιμή με πραγματικό Gemini: `gcloud auth application-default login`, `VERTEX_PROJECT=<project-id>`
+Τοπική δοκιμή με πραγματικό Gemini: `gcloud auth application-default login`, `CLOUD_PROJECT=<project-id>`
 στο `functions/.env.local`, emulators σε λειτουργία, και `npm run test:ai`.
 
 ### Sentinel-2 ανά μήνα (Copernicus Data Space)

@@ -1,12 +1,14 @@
 /**
  * Δείκτης βλάστησης (NDVI) ανά έκταση, από Sentinel-2 μέσω Google Earth Engine.
  *
- * Προϋποθέσεις (βλ. docs/SETUP.md): εγγραφή του project στο Earth Engine για μη εμπορική χρήση,
- * ενεργοποίηση του Earth Engine API και ρόλος «Earth Engine Resource Viewer» στον service account
- * των functions. Ενεργοποιείται με την παράμετρο NDVI_ENABLED=true.
+ * Το τρέχον παράθυρο (τελευταίες 60 ημέρες) συγκρίνεται με το ίδιο ημερολογιακό παράθυρο των ετών πριν
+ * την πυρκαγιά (βλ. ndvi-series.ts), ώστε να μη μπερδεύεται η εποχικότητα με ανάκαμψη ή υποβάθμιση.
  *
- * Ο NDVI ΔΕΝ βλέπει φυντάνια· δείχνει αν η έκταση συνολικά πρασινίζει σε σχέση με πριν και μετά
- * την πυρκαγιά. Είναι συμπληρωματικό σήμα, όχι επιβεβαίωση φύτευσης.
+ * Προϋποθέσεις (βλ. docs/SETUP.md): εγγραφή του project στο Earth Engine για μη εμπορική χρήση,
+ * ενεργοποίηση του Earth Engine API και ρόλοι στον service account. Ενεργοποιείται με NDVI_ENABLED=true.
+ * Τοπικά: CLOUD_PROJECT στο functions/.env.local.
+ *
+ * Ο NDVI ΔΕΝ βλέπει φυντάνια· δείχνει αν η έκταση συνολικά πρασινίζει. Είναι συμπληρωματικό σήμα.
  */
 // @ts-expect-error: το πακέτο δεν έχει τύπους
 import ee from '@google/earthengine';
@@ -14,32 +16,35 @@ import { GoogleAuth } from 'google-auth-library';
 import { FieldValue } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { db } from './admin.js';
+import { seasonalWindows, summarizeSeries, type Window } from './ndvi-series.js';
 import { region } from './region.js';
-import { isoDate } from './text.js';
 
-// Παράθυρα αναφοράς πριν και μετά την πυρκαγιά (region.json)
-const PRE_FIRE = region.fire.ndviPreFire;
-const POST_FIRE = region.fire.ndviPostFire;
-const CURRENT_WINDOW_DAYS = 60;
+let initialized: Promise<void> | null = null;
 
-async function initEarthEngine(): Promise<void> {
-  const auth = new GoogleAuth({
-    scopes: ['https://www.googleapis.com/auth/earthengine', 'https://www.googleapis.com/auth/cloud-platform'],
+function initEarthEngine(): Promise<void> {
+  initialized ??= (async () => {
+    const auth = new GoogleAuth({
+      scopes: ['https://www.googleapis.com/auth/earthengine', 'https://www.googleapis.com/auth/cloud-platform'],
+    });
+    const client = await auth.getClient();
+    const { token } = await client.getAccessToken();
+    const project = process.env.CLOUD_PROJECT || process.env.VERTEX_PROJECT || (await auth.getProjectId());
+    ee.data.setAuthToken('', 'Bearer', token, 3600, [], undefined, false);
+    await new Promise<void>((resolve, reject) =>
+      ee.initialize(null, null, () => resolve(), (e: unknown) => reject(new Error(String(e))), null, project),
+    );
+  })().catch((err) => {
+    initialized = null;
+    throw err;
   });
-  const client = await auth.getClient();
-  const { token } = await client.getAccessToken();
-  const project = await auth.getProjectId();
-  ee.data.setAuthToken('', 'Bearer', token, 3600, [], undefined, false);
-  await new Promise<void>((resolve, reject) =>
-    ee.initialize(null, null, () => resolve(), (e: unknown) => reject(new Error(String(e))), null, project),
-  );
+  return initialized;
 }
 
 // Μάσκα Scene Classification: εξαιρούνται no-data, κορεσμένα, σκιές νεφών, νέφη, cirrus, χιόνι
 const EXCLUDED_SCL = [0, 1, 3, 8, 9, 10, 11];
 
-function meanNdvi(geometry: object, [start, end]: [string, string]): Promise<number | null> {
-  const geom = ee.Geometry(geometry);
+/** Μέσος NDVI της έκτασης (διάμεσος των εικόνων του παραθύρου) — ως αντικείμενο EE, χωρίς εκτέλεση. */
+function meanNdvi(geom: unknown, [start, end]: Window): unknown {
   const ndvi = ee
     .ImageCollection('COPERNICUS/S2_SR_HARMONIZED')
     .filterBounds(geom)
@@ -52,35 +57,37 @@ function meanNdvi(geometry: object, [start, end]: [string, string]): Promise<num
       return image.updateMask(mask).normalizedDifference(['B8', 'B4']).rename('NDVI');
     })
     .median();
-  const value = ee.Dictionary(
-    ndvi.reduceRegion({ reducer: ee.Reducer.mean(), geometry: geom, scale: 10, maxPixels: 1e8 }),
-  ).get('NDVI', null);
-  return new Promise((resolve, reject) =>
-    value.evaluate((v: number | null, err?: string) =>
-      err ? reject(new Error(err)) : resolve(typeof v === 'number' ? Math.round(v * 1000) / 1000 : null),
-    ),
-  );
+  return ee.Dictionary(ndvi.reduceRegion({ reducer: ee.Reducer.mean(), geometry: geom, scale: 10, maxPixels: 1e8 })).get('NDVI', null);
 }
 
-export async function updateNdvi(now = new Date()): Promise<number> {
+/** Υπολογίζει και αποθηκεύει τον NDVI μιας έκτασης (όλα τα έτη σε μία κλήση στο Earth Engine). */
+export async function computeAreaNdvi(areaId: string, now = new Date()): Promise<boolean> {
+  const ref = db.collection('areas').doc(areaId);
+  const geometry = JSON.parse(((await ref.get()).get('geometry') as string | undefined) ?? 'null');
+  if (geometry?.type !== 'Polygon' && geometry?.type !== 'MultiPolygon') return false;
   await initEarthEngine();
-  const current: [string, string] = [isoDate(new Date(now.getTime() - CURRENT_WINDOW_DAYS * 86_400_000)), isoDate(now)];
-  const period = current[1].slice(0, 7);
+
+  const { current, years } = seasonalWindows(now, region.fire.date);
+  const geom = ee.Geometry(geometry);
+  const values: (number | null)[] = await new Promise((resolve, reject) =>
+    ee.List(years.map((y) => meanNdvi(geom, y.window))).evaluate((v: unknown[], err?: string) =>
+      err ? reject(new Error(err)) : resolve(v.map((x) => (typeof x === 'number' ? Math.round(x * 1000) / 1000 : null))),
+    ),
+  );
+  const summary = summarizeSeries(years.map((y, i) => ({ year: y.year, value: values[i] })), current, region.fire.date);
+  // update (όχι set/merge): αντικαθιστά όλο το πεδίο, ώστε να μη μένουν παλιά υποπεδία
+  await ref.update({ ndvi: { ...summary, computedAt: FieldValue.serverTimestamp() } });
+  await ref.collection('ndvi').doc(current[1].slice(0, 7)).set({ value: summary.current, window: current });
+  return true;
+}
+
+/** Μηνιαίος υπολογισμός για όλες τις εκτάσεις με ακριβή όρια. */
+export async function updateNdvi(now = new Date()): Promise<number> {
   const areas = await db.collection('areas').where('precision', '==', 'exact').get();
   let updated = 0;
-
   for (const doc of areas.docs) {
-    const geometry = JSON.parse(doc.get('geometry') as string);
-    if (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon') continue;
     try {
-      const existing = doc.get('ndvi') as { preFire?: number | null; postFire?: number | null } | undefined;
-      const preFire = existing?.preFire ?? (await meanNdvi(geometry, PRE_FIRE));
-      const postFire = existing?.postFire ?? (await meanNdvi(geometry, POST_FIRE));
-      const value = await meanNdvi(geometry, current);
-      const ndvi = { preFire, postFire, current: value, currentWindow: current, computedAt: FieldValue.serverTimestamp() };
-      await doc.ref.set({ ndvi }, { merge: true });
-      await doc.ref.collection('ndvi').doc(period).set({ value, window: current });
-      updated++;
+      if (await computeAreaNdvi(doc.id, now)) updated++;
     } catch (err) {
       logger.warn('NDVI απέτυχε', { areaId: doc.id, err: String(err) });
     }

@@ -43,15 +43,25 @@ npm run test:e2e            # κανόνες, ρόλοι, EFFIS, Διαύγει�
 
 ## 4. AI με πραγματικό Gemini (μόνο αν το ζητήσει ο χρήστης — κοστίζει λίγα σεντς)
 
-Προϋποθέσεις: `gcloud auth application-default login`, και `VERTEX_PROJECT=<project>` στο
+Προϋποθέσεις: `gcloud auth application-default login`, και `CLOUD_PROJECT=<project>` στο
 `functions/.env.local` (δεν μπαίνει στο git). Μετά: `npm run test:ai` (3 πραγματικές αποφάσεις).
+Το ίδιο ισχύει για τον NDVI (Earth Engine, δωρεάν για μη εμπορική χρήση): ένα script που καλεί
+`computeAreaNdvi` από το `functions/lib/ndvi.js` με `FIRESTORE_EMULATOR_HOST` γράφει στον emulator.
 
 ## 5. Οπτικός έλεγχος (προαιρετικά)
 
-`printf 'VITE_USE_EMULATORS=true\n' > web/.env.local` (αν δεν υπάρχει), `npm --prefix web run dev` στο
-παρασκήνιο, και στιγμιότυπο με headless chromium, π.χ.
+Το `web/.env.local` του χρήστη έχει συνήθως τη ρύθμιση **παραγωγής** — μην το αλλάζετε. Δώστε τις ρυθμίσεις
+των emulators ως μεταβλητές περιβάλλοντος (υπερισχύουν του `.env.local` στο Vite):
+
+```sh
+cd web && VITE_USE_EMULATORS=true VITE_FIREBASE_PROJECT_ID=demo-pentelis-trees \
+  VITE_FIREBASE_STORAGE_BUCKET=demo-pentelis-trees.appspot.com VITE_FIREBASE_AUTH_DOMAIN=demo-pentelis-trees.firebaseapp.com \
+  npx vite --port 5173 --strictPort
+```
+
+στο παρασκήνιο, και στιγμιότυπο με headless chromium (σκοτεινό θέμα: `--blink-settings=preferredColorScheme=0`), π.χ.
 `chromium --headless=new --no-sandbox --window-size=1400,900 --virtual-time-budget=25000 --screenshot=<png> "http://localhost:5173/#/area/demo-polygon"`.
-Χωρίς `VITE_GOOGLE_MAPS_API_KEY` ο χάρτης είναι σε λειτουργία ανάπτυξης (σκοτεινός) — αναμενόμενο. Σελίδες
+Χωρίς έγκυρο `VITE_GOOGLE_MAPS_API_KEY` ο χάρτης είναι σε λειτουργία ανάπτυξης (σκοτεινός) — αναμενόμενο. Σελίδες
 διαχειριστή δεν φαίνονται έτσι (χρειάζονται σύνδεση Google).
 
 ## 6. Τερματισμός
