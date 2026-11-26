@@ -89,6 +89,11 @@ email), και μετά `npm run set-admin -- <email> --emulator`, αποσύν�
 Βλ. [docs/SETUP.md](docs/SETUP.md) για τη δημιουργία του project στο Google Cloud/Firebase και
 [docs/ΔΙΑΔΙΚΑΣΙΕΣ.md](docs/ΔΙΑΔΙΚΑΣΙΕΣ.md) για τις εργασίες των διαχειριστών.
 
+## Για συνεισφέροντες
+
+Συμβάσεις, δομή και γνωστές παγίδες: [AGENTS.md](AGENTS.md). Λεπτομέρειες για τις εξωτερικές πηγές (Διαύγεια,
+EFFIS, υπόβαθρα, ΕΓΣΑ87, Gemini): [docs/ΠΗΓΕΣ-ΔΕΔΟΜΕΝΩΝ.md](docs/ΠΗΓΕΣ-ΔΕΔΟΜΕΝΩΝ.md).
+
 ## Άδεια
 
 [MIT](LICENSE).
