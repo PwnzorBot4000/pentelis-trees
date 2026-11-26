@@ -7,6 +7,7 @@
     "build": "npm --prefix functions run build && npm --prefix web run build",
     "emulators": "npm --prefix functions run build && firebase emulators:start --project demo-pentelis-trees --import=./emulator-data --export-on-exit=./emulator-data",
     "seed": "node scripts/seed-emulator.mjs",
+    "test:e2e": "node scripts/e2e-emulator.mjs",
     "dev": "npm --prefix web run dev",
     "set-admin": "node scripts/set-admin.mjs",
     "deploy": "firebase deploy"
