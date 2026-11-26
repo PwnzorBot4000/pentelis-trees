@@ -18,6 +18,7 @@ ROLES=(
   roles/firebaseauth.admin          # ρόλοι διαχειριστών (custom claims, λίστα χρηστών)
   roles/eventarc.eventReceiver      # Firestore triggers
   roles/run.invoker                 # κλήση των προγραμματισμένων functions από τον Cloud Scheduler
+  roles/aiplatform.user             # ανάλυση εγγράφων με Gemini (Vertex AI)
 )
 
 echo "Service account: $SA"

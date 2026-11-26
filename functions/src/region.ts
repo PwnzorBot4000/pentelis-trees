@@ -5,6 +5,7 @@ export interface RegionConfig {
   name: string;
   forestService: string;
   reforestationDirectorate: string;
+  municipalities: string[];
   bbox: [minLon: number, minLat: number, maxLon: number, maxLat: number];
   fire: { date: string; name: string; ndviPreFire: [string, string]; ndviPostFire: [string, string] };
   monitor: {

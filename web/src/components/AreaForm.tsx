@@ -5,11 +5,13 @@ import { useAuth } from '../auth';
 import { db } from '../firebase';
 import { formatStremmata, geometryArea, parseGeoFile } from '../map/geo';
 import { region } from '../region';
-import type { Area, Precision } from '../types';
+import { EVENT_LABELS, type Area, type AreaDraft, type Precision } from '../types';
 import { Field } from './common';
 
 interface Props {
   area: Area | null;
+  /** Προσυμπληρωμένα στοιχεία νέας έκτασης (π.χ. από πρόταση AI), με το γεγονός που θα δημιουργηθεί */
+  draft: AreaDraft | null;
   drawn: Geometry | null;
   drawingMode: 'polygon' | 'point' | null;
   onStartDrawing: (mode: 'polygon' | 'point', initial: Geometry | null) => void;
@@ -18,12 +20,12 @@ interface Props {
   onDone: (id: string | null) => void;
 }
 
-export function AreaForm({ area, drawn, drawingMode, onStartDrawing, onStopDrawing, onSetGeometry, onDone }: Props) {
+export function AreaForm({ area, draft, drawn, drawingMode, onStartDrawing, onStopDrawing, onSetGeometry, onDone }: Props) {
   const { user } = useAuth();
-  const [name, setName] = useState(area?.name ?? '');
-  const [municipality, setMunicipality] = useState(area?.municipality ?? region.municipalities[0] ?? '');
-  const [description, setDescription] = useState(area?.description ?? '');
-  const [precision, setPrecision] = useState<Precision>(area?.precision ?? 'exact');
+  const [name, setName] = useState(area?.name ?? draft?.name ?? '');
+  const [municipality, setMunicipality] = useState(area?.municipality ?? draft?.municipality ?? region.municipalities[0] ?? '');
+  const [description, setDescription] = useState(area?.description ?? draft?.description ?? '');
+  const [precision, setPrecision] = useState<Precision>(area?.precision ?? draft?.precision ?? 'exact');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -65,6 +67,12 @@ export function AreaForm({ area, drawn, drawingMode, onStartDrawing, onStopDrawi
         onDone(area.id);
       } else {
         const r = await addDoc(collection(db, 'areas'), { ...data, createdBy: user?.uid ?? null, createdAt: serverTimestamp() });
+        if (draft?.event) {
+          await addDoc(collection(db, 'areas', r.id, 'events'), { ...draft.event, photos: [], createdBy: user?.uid ?? null, createdAt: serverTimestamp() });
+        }
+        if (draft?.taskId) {
+          await updateDoc(doc(db, 'tasks', draft.taskId), { status: 'done', areaId: r.id, closedBy: user?.uid ?? null, closedAt: serverTimestamp() });
+        }
         onDone(r.id);
       }
     } catch (err) {
@@ -77,6 +85,14 @@ export function AreaForm({ area, drawn, drawingMode, onStartDrawing, onStopDrawi
     <form className="panel form" onSubmit={submit}>
       <button type="button" className="link back" onClick={() => onDone(area?.id ?? null)}>← Άκυρο</button>
       <h1>{area ? 'Επεξεργασία έκτασης' : 'Νέα έκταση'}</h1>
+      {draft?.event && (
+        <p className="notice">
+          Θα καταχωριστεί και γεγονός «{EVENT_LABELS[draft.event.type]}» ({draft.event.date}
+          {draft.event.organization ? `, ${draft.event.organization}` : ''}) με πηγή την απόφαση.
+          {!draft.geometry && ' Ορίστε θέση: σχεδίαση ορίων ή σημείο.'}
+          {draft.geometry && draft.precision === 'approximate' && ' Τα όρια του AI δεν επαληθεύτηκαν — ελέγξτε τα στον χάρτη.'}
+        </p>
+      )}
 
       <Field label="Όνομα">
         <input required value={name} onChange={(e) => setName(e.target.value)} placeholder="π.χ. Λόφος Αστεροσκοπείου" />
@@ -137,7 +153,7 @@ export function AreaForm({ area, drawn, drawingMode, onStartDrawing, onStopDrawi
       <div className="actions">
         <button type="submit" disabled={busy}>{busy ? 'Αποθήκευση…' : 'Αποθήκευση'}</button>
       </div>
-      {!area && <p className="hint">Μετά την αποθήκευση προσθέστε γεγονότα (φύτευση, δέσμευση, επιβεβαίωση) από τη σελίδα της έκτασης.</p>}
+      {!area && !draft?.event && <p className="hint">Μετά την αποθήκευση προσθέστε γεγονότα (φύτευση, δέσμευση, επιβεβαίωση) από τη σελίδα της έκτασης.</p>}
     </form>
   );
 }

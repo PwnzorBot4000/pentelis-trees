@@ -1,7 +1,7 @@
 // Το μοντέλο δεδομένων του Firestore. Ίδιοι τύποι υπάρχουν στο web/src/types.ts —
 // αν αλλάξει κάτι εδώ, ενημερώστε και εκείνο.
 
-export type EventType = 'planting' | 'seeding' | 'commitment' | 'verification' | 'note';
+export type EventType = 'planting' | 'seeding' | 'commitment' | 'declaration' | 'verification' | 'note';
 export type VerificationMethod = 'eyewitness' | 'drone' | 'satellite' | 'official';
 export type VerificationOutcome = 'confirmed' | 'partial' | 'failed';
 export type AreaStatus = 'planted' | 'committed' | 'unassigned';
@@ -38,6 +38,8 @@ export interface AreaSummary {
   plantCount: number;
   lastPlantingDate: string | null;
   commitmentUntil: string | null;
+  /** Τελευταία κήρυξη ως αναδασωτέας (YYYY-MM-DD) */
+  declaredDate: string | null;
   lastVerification: {
     date: string;
     method: VerificationMethod | null;
@@ -56,4 +58,6 @@ export interface Task {
   url: string | null;
   areaId: string | null;
   status: 'open' | 'done' | 'dismissed';
+  /** ΑΔΑ για εργασίες από τη Διαύγεια */
+  ada?: string;
 }

@@ -62,5 +62,11 @@ service cloud.firestore {
     match /config/{configId} {
       allow read, write: if isAdmin();
     }
+
+    // Κατανάλωση AI (γράφεται μόνο από Cloud Functions)
+    match /aiUsage/{period} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
   }
 }

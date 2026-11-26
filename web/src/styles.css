@@ -131,6 +131,13 @@ legend { font-weight: 600; padding: 0 0.3rem; }
 .timeline li.ev-planting::before, .timeline li.ev-seeding::before { background: #2e7d32; }
 .timeline li.ev-commitment::before { background: #ef8f00; }
 .timeline li.ev-verification::before { background: #1565c0; }
+.timeline li.ev-declaration::before { background: #6d4c41; }
+.ai { border-left: 3px solid #7e57c2; background: var(--bg-soft); padding: 0.5rem 0.75rem; border-radius: 6px; margin: 0.5rem 0; }
+.ai .ok { color: var(--accent); }
+.ai .warn { color: #b26a00; }
+.ai dl { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.75rem; margin: 0.4rem 0; }
+.ai dt { color: var(--muted); }
+.ai dd { margin: 0; }
 .ev-head { display: flex; justify-content: space-between; gap: 0.5rem; }
 .ev-actions { display: flex; gap: 0.75rem; font-size: 0.85rem; }
 

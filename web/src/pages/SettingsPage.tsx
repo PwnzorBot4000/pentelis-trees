@@ -4,6 +4,7 @@ import { deleteObject, ref, uploadString } from 'firebase/storage';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth } from '../auth';
 import { errorMessage, Field, linesToList } from '../components/common';
+import { useDoc } from '../data/hooks';
 import { db, functions, storage } from '../firebase';
 import { parseGeoFile } from '../map/geo';
 import type { Layer } from '../types';
@@ -154,6 +155,7 @@ function LayersSection({ layers }: { layers: Layer[] }) {
 interface MonitorConfig {
   diavgeia: { enabled: boolean; searchTerms: string[]; placeKeywords: string[]; topicKeywords: string[]; alwaysInclude: string[]; lookbackDays: number };
   feeds: { enabled: boolean; urls: string[]; keywords: string[] };
+  ai: { enabled: boolean; model: string; autoDismissIrrelevant: boolean; maxPerDay: number };
   staleVerificationMonths: number;
 }
 
@@ -210,6 +212,24 @@ function MonitorSection() {
         hint="Ένα ανά γραμμή. Για Google Alerts: δημιουργήστε ειδοποίηση με «Παράδοση σε: Ροή RSS» και επικολλήστε τον σύνδεσμο." />
       <ListField label="Λέξεις-κλειδιά" value={f.keywords} onChange={(v) => setCfg({ ...cfg, feeds: { ...f, keywords: v } })} />
 
+      <h3>Ανάλυση με AI (Gemini)</h3>
+      <p className="hint">
+        Διαβάζει το έγγραφο κάθε νέας εργασίας από Διαύγεια/ειδήσεις και προτείνει καταχώριση: κατηγορία, φορέα,
+        εμβαδόν και όρια από πίνακες συντεταγμένων ΕΓΣΑ87, που ελέγχονται με το εμβαδόν της απόφασης.
+        Κόστος: λίγα σεντς ανά έγγραφο. Απαιτεί Vertex AI (βλ. docs/SETUP.md).
+      </p>
+      <label className="check"><input type="checkbox" checked={cfg.ai.enabled} onChange={(e) => setCfg({ ...cfg, ai: { ...cfg.ai, enabled: e.target.checked } })} /> Αυτόματη ανάλυση νέων εργασιών</label>
+      <label className="check"><input type="checkbox" checked={cfg.ai.autoDismissIrrelevant} onChange={(e) => setCfg({ ...cfg, ai: { ...cfg.ai, autoDismissIrrelevant: e.target.checked } })} /> Αυτόματο κλείσιμο εργασιών που το AI κρίνει άσχετες</label>
+      <div className="row">
+        <Field label="Μοντέλο" hint="Δοκιμασμένο: gemini-3.8-flash">
+          <input value={cfg.ai.model} onChange={(e) => setCfg({ ...cfg, ai: { ...cfg.ai, model: e.target.value.trim() } })} />
+        </Field>
+        <Field label="Μέγιστες αναλύσεις ανά ημέρα">
+          <input type="number" min={0} value={cfg.ai.maxPerDay} onChange={(e) => setCfg({ ...cfg, ai: { ...cfg.ai, maxPerDay: Number(e.target.value) } })} />
+        </Field>
+      </div>
+      <AiUsage />
+
       <h3>Αυτοψίες</h3>
       <Field label="Εργασία αυτοψίας μετά από (μήνες χωρίς επιβεβαίωση)">
         <input type="number" min={1} value={cfg.staleVerificationMonths} onChange={(e) => setCfg({ ...cfg, staleVerificationMonths: Number(e.target.value) })} />
@@ -217,6 +237,18 @@ function MonitorSection() {
       <div className="actions"><button onClick={save}>Αποθήκευση ρυθμίσεων</button></div>
       {msg && <p className="notice">{msg}</p>}
     </section>
+  );
+}
+
+function AiUsage() {
+  const month = new Date().toISOString().slice(0, 7);
+  const usage = useDoc<{ analyses?: number; inputTokens?: number; outputTokens?: number }>(`aiUsage/${month}`);
+  if (!usage?.analyses) return <p className="hint">Καμία ανάλυση αυτόν τον μήνα.</p>;
+  return (
+    <p className="hint">
+      Αυτόν τον μήνα: {usage.analyses} αναλύσεις, {Math.round((usage.inputTokens ?? 0) / 1000)}k tokens εισόδου και{' '}
+      {Math.round((usage.outputTokens ?? 0) / 1000)}k εξόδου (μαζί με τα thinking tokens). Το ακριβές κόστος φαίνεται στο Billing του Google Cloud.
+    </p>
   );
 }
 

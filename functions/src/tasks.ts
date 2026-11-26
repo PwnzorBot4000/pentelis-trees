@@ -9,7 +9,7 @@ import type { Task } from './types.js';
  */
 export async function createTaskOnce(
   dedupeKey: string,
-  task: Omit<Task, 'status' | 'areaId' | 'url'> & Partial<Pick<Task, 'areaId' | 'url'>>,
+  task: Omit<Task, 'status' | 'areaId' | 'url' | 'ada'> & Partial<Pick<Task, 'areaId' | 'url' | 'ada'>>,
 ): Promise<boolean> {
   const id = `${task.source}-${createHash('sha1').update(dedupeKey).digest('hex').slice(0, 20)}`;
   try {

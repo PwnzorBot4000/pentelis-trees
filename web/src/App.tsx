@@ -16,8 +16,9 @@ import { SubmissionsPage } from './pages/SubmissionsPage';
 import { TasksPage } from './pages/TasksPage';
 import { region } from './region';
 import { href, navigate, useRoute } from './route';
+import type { AreaDraft } from './types';
 
-type Panel = { kind: 'overview' } | { kind: 'new-area' } | { kind: 'edit-area'; id: string } | { kind: 'submit'; areaId: string | null };
+type Panel = { kind: 'overview' } | { kind: 'new-area'; draft?: AreaDraft } | { kind: 'edit-area'; id: string } | { kind: 'submit'; areaId: string | null };
 
 function lastMonth(): string {
   const d = new Date();
@@ -138,7 +139,16 @@ export function App() {
           {!isAdmin ? (
             <p className="muted">Η σελίδα είναι διαθέσιμη μόνο σε διαχειριστές.</p>
           ) : route.page === 'tasks' ? (
-            <TasksPage areas={areas} />
+            <TasksPage
+              areas={areas}
+              onPropose={(draft) => {
+                setPanel({ kind: 'new-area', draft });
+                // Τα όρια του AI εμφανίζονται επεξεργάσιμα στον χάρτη πριν την αποθήκευση
+                if (draft.geometry?.type === 'Polygon') startDrawing({ mode: 'polygon', initial: draft.geometry });
+                else setDrawn(draft.geometry);
+                navigate({ page: 'map' });
+              }}
+            />
           ) : route.page === 'submissions' ? (
             <SubmissionsPage areas={areas} />
           ) : (
@@ -155,6 +165,7 @@ export function App() {
     side = (
       <AreaForm
         area={editing}
+        draft={panel.kind === 'new-area' ? panel.draft ?? null : null}
         drawn={drawn}
         drawingMode={drawing?.mode ?? null}
         onStartDrawing={(mode, initial) => startDrawing({ mode, initial })}

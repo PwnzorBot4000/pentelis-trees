@@ -256,6 +256,10 @@ function DrawingTool({ state, onChange }: { state: DrawingState; onChange: (g: G
         strokeColor: '#111', strokeWeight: 2, fillColor: '#ffeb3b', fillOpacity: 0.3, zIndex: 10,
       });
       const path = polygon.getPath();
+      if (state.initial?.type === 'Polygon') {
+        const b = boundsOf([state.initial]);
+        if (b) map.fitBounds(b, 80);
+      }
       const emit = () => {
         const pts = path.getArray().map((p) => [p.lng(), p.lat()]);
         onChangeRef.current(pts.length >= 3 ? { type: 'Polygon', coordinates: [[...pts, pts[0]]] } : null);

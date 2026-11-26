@@ -6,7 +6,8 @@ import { errorMessage, formatDate } from '../components/common';
 import { useTasks } from '../data/hooks';
 import { db, functions } from '../firebase';
 import { href } from '../route';
-import type { Area, Task } from '../types';
+import { AiProposal } from '../components/AiProposal';
+import type { Area, AreaDraft, Task } from '../types';
 
 const SOURCE_LABELS: Record<Task['source'], string> = {
   diavgeia: 'Διαύγεια',
@@ -17,7 +18,7 @@ const SOURCE_LABELS: Record<Task['source'], string> = {
   manual: 'Χειροκίνητη',
 };
 
-export function TasksPage({ areas }: { areas: Area[] }) {
+export function TasksPage({ areas, onPropose }: { areas: Area[]; onPropose: (draft: AreaDraft) => void }) {
   const { user } = useAuth();
   const [showClosed, setShowClosed] = useState(false);
   const [source, setSource] = useState<string>('');
@@ -91,6 +92,7 @@ export function TasksPage({ areas }: { areas: Area[] }) {
               <span className="muted">{t.createdAt ? formatDate(t.createdAt.toDate().toISOString().slice(0, 10)) : ''}</span>
             </div>
             {t.body && <p className="pre">{t.body}</p>}
+            <AiProposal task={t} areas={areas} onPropose={onPropose} />
             <div className="actions">
               {t.url && <a className="button secondary" href={t.url} target="_blank" rel="noreferrer">Άνοιγμα πηγής ↗</a>}
               {t.areaId && <a className="button secondary" href={href({ areaId: t.areaId })}>Έκταση: {areaName(t.areaId) ?? '—'}</a>}

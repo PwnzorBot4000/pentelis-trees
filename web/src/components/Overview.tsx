@@ -127,6 +127,7 @@ export function Overview(p: Props) {
               <span className="meta">
                 <StatusBadge status={a.summary?.status ?? 'unassigned'} />
                 <VerificationBadge state={verificationState(a)} />
+                {a.summary?.declaredDate && <span className="badge outline">Αναδασωτέα</span>}
               </span>
               {a.summary?.organizations.length ? <span className="orgs">{a.summary.organizations.join(', ')}</span> : null}
             </a>

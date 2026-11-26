@@ -2,7 +2,7 @@
 import type { Timestamp } from 'firebase/firestore';
 import type { Geometry } from 'geojson';
 
-export type EventType = 'planting' | 'seeding' | 'commitment' | 'verification' | 'note';
+export type EventType = 'planting' | 'seeding' | 'commitment' | 'declaration' | 'verification' | 'note';
 export type VerificationMethod = 'eyewitness' | 'drone' | 'satellite' | 'official';
 export type VerificationOutcome = 'confirmed' | 'partial' | 'failed';
 export type AreaStatus = 'planted' | 'committed' | 'unassigned';
@@ -20,6 +20,7 @@ export interface AreaSummary {
   plantCount: number;
   lastPlantingDate: string | null;
   commitmentUntil: string | null;
+  declaredDate?: string | null;
   lastVerification: { date: string; method: VerificationMethod | null; outcome: VerificationOutcome | null } | null;
   eventCount: number;
 }
@@ -79,7 +80,50 @@ export interface Task {
   url: string | null;
   areaId: string | null;
   status: 'open' | 'done' | 'dismissed';
+  closedBy?: string | null;
+  ada?: string;
+  ai?: TaskAi;
   createdAt?: Timestamp;
+}
+
+export type AiCategory =
+  | 'planting' | 'seeding' | 'volunteer_reforestation_approval' | 'land_commitment'
+  | 'reforestation_declaration' | 'reforestation_works_or_study' | 'other';
+
+/** Αποτέλεσμα ανάλυσης εργασίας με Gemini (functions/src/ai/) */
+export interface TaskAi {
+  status: 'running' | 'done' | 'error' | 'skipped';
+  model?: string;
+  error?: string;
+  result?: {
+    relevant: boolean;
+    category: AiCategory;
+    summary: string;
+    organization?: string | null;
+    placeName?: string | null;
+    municipality?: string | null;
+    statedAreaSquareMeters?: number | null;
+    decisionDate?: string | null;
+    boundarySource: 'coordinate_table' | 'map_only' | 'referenced_not_attached' | 'none';
+    nextStep: string;
+  };
+  validation?: {
+    geometry: string | null;
+    verified: boolean;
+    message: string;
+  };
+  usage?: { inputTokens: number; outputTokens: number; thinkingTokens: number };
+}
+
+/** Προσυμπληρωμένη νέα έκταση (π.χ. από πρόταση AI). */
+export interface AreaDraft {
+  name: string;
+  municipality: string | null;
+  description: string | null;
+  geometry: Geometry | null;
+  precision: Precision;
+  event: Omit<AreaEvent, 'id'> | null;
+  taskId: string | null;
 }
 
 export interface Submission {
@@ -105,6 +149,7 @@ export const EVENT_LABELS: Record<EventType, string> = {
   planting: 'Δενδροφύτευση',
   seeding: 'Σποροφύτευση',
   commitment: 'Δέσμευση/παραχώρηση',
+  declaration: 'Κήρυξη αναδασωτέας',
   verification: 'Επιβεβαίωση',
   note: 'Σημείωση',
 };

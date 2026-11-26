@@ -121,6 +121,32 @@ scripts/allow-public-callables.sh <project-id>
 Ελέγξτε τα logs της `monthlyNdvi` μετά την πρώτη εκτέλεση. Για χειροκίνητη εκτέλεση: Cloud Scheduler →
 `firebase-schedule-monthlyNdvi-europe-west1` → Force run.
 
+### Ανάλυση εγγράφων με AI (Gemini μέσω Vertex AI)
+
+Διαβάζει το PDF κάθε νέας εργασίας από τη Διαύγεια (ή το άρθρο, για ειδήσεις) και προτείνει καταχώριση:
+κατηγορία (φύτευση, έγκριση εθελοντικής αναδάσωσης, κήρυξη αναδασωτέας κ.λπ.), φορέα, εμβαδόν, επόμενο βήμα,
+και όρια από πίνακες συντεταγμένων ΕΓΣΑ87 (ακόμα και σε σκαναρισμένα τοπογραφικά). Τα όρια ελέγχονται
+αυτόματα με το εμβαδόν της απόφασης. Κόστος: λίγα σεντς ανά έγγραφο.
+
+1. Ο λογαριασμός χρέωσης πρέπει να είναι πλήρης (όχι δωρεάν δοκιμή): Billing → *Activate full account*.
+2. Ενεργοποίηση API και ρόλος στον service account των Functions:
+   ```sh
+   gcloud services enable aiplatform.googleapis.com --project <project-id>
+   gcloud projects add-iam-policy-binding <project-id> \
+     --member=serviceAccount:<PROJECT_NUMBER>-compute@developer.gserviceaccount.com --role=roles/aiplatform.user
+   ```
+   (Το `scripts/grant-function-roles.sh` περιλαμβάνει πλέον αυτόν τον ρόλο.)
+3. `npx firebase deploy --only functions,firestore:rules,hosting`
+4. Στην εφαρμογή: **Ρυθμίσεις → Ανάλυση με AI → Αυτόματη ανάλυση νέων εργασιών**. Για υπάρχουσες εργασίες,
+   κουμπί «Ανάλυση με AI» στη Λίστα δράσεων.
+
+Τα μοντέλα καλούνται από το *global* endpoint του Vertex AI, γιατί τα νεότερα Gemini δεν διατίθενται στο
+`europe-west1`. Αυτό σημαίνει ότι η επεξεργασία μπορεί να γίνει εκτός ΕΕ· τα έγγραφα είναι ούτως ή άλλως
+δημόσια (Διαύγεια, ειδήσεις).
+
+Τοπική δοκιμή με πραγματικό Gemini: `gcloud auth application-default login`, `VERTEX_PROJECT=<project-id>`
+στο `functions/.env.local`, emulators σε λειτουργία, και `npm run test:ai`.
+
 ### Sentinel-2 ανά μήνα (Copernicus Data Space)
 
 1. Λογαριασμός στο https://dataspace.copernicus.eu.

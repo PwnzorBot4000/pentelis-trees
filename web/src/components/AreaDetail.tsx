@@ -57,6 +57,7 @@ export function AreaDetail({ area, onBack, onEdit, onReport }: Props) {
         {s?.organizations.length ? (<><dt>Φορείς</dt><dd>{s.organizations.join(', ')}</dd></>) : null}
         {s?.plantCount ? (<><dt>Φυτά (καταγεγραμμένα)</dt><dd>{s.plantCount.toLocaleString('el-GR')}</dd></>) : null}
         {s?.lastPlantingDate && (<><dt>Τελευταία φύτευση</dt><dd>{formatDate(s.lastPlantingDate)}</dd></>)}
+        {s?.declaredDate && (<><dt>Κηρύχθηκε αναδασωτέα</dt><dd>{formatDate(s.declaredDate)}</dd></>)}
         {s?.status === 'committed' && (<><dt>Δέσμευση έως</dt><dd>{s.commitmentUntil ? formatDate(s.commitmentUntil) : 'αόριστα'}</dd></>)}
         {s?.lastVerification && (
           <>

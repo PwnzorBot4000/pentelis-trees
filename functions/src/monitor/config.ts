@@ -19,6 +19,14 @@ export interface MonitorConfig {
     urls: string[];
     keywords: string[];
   };
+  /** Ανάλυση εγγράφων/άρθρων νέων εργασιών με Gemini (Vertex AI). */
+  ai: {
+    enabled: boolean;
+    model: string;
+    /** Κλείνει αυτόματα τις εργασίες που το μοντέλο κρίνει άσχετες (ο διαχειριστής μπορεί να τις επαναφέρει). */
+    autoDismissIrrelevant: boolean;
+    maxPerDay: number;
+  };
   /** Μετά από πόσους μήνες χωρίς επιβεβαίωση δημιουργείται εργασία αυτοψίας. */
   staleVerificationMonths: number;
 }
@@ -37,6 +45,12 @@ export const DEFAULT_CONFIG: MonitorConfig = {
     urls: region.monitor.feeds,
     keywords: ['αναδασ', 'δενδροφυτ', 'φυτευ', 'σποροφυτ', 'εθελοντ'],
   },
+  ai: {
+    enabled: false,
+    model: 'gemini-3.8-flash',
+    autoDismissIrrelevant: true,
+    maxPerDay: 30,
+  },
   staleVerificationMonths: 12,
 };
 
@@ -46,6 +60,7 @@ export async function loadConfig(): Promise<MonitorConfig> {
   return {
     diavgeia: { ...DEFAULT_CONFIG.diavgeia, ...stored.diavgeia },
     feeds: { ...DEFAULT_CONFIG.feeds, ...stored.feeds },
+    ai: { ...DEFAULT_CONFIG.ai, ...stored.ai },
     staleVerificationMonths: stored.staleVerificationMonths ?? DEFAULT_CONFIG.staleVerificationMonths,
   };
 }

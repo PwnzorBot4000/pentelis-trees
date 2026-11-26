@@ -64,6 +64,7 @@ export async function checkDiavgeia(cfg: MonitorConfig['diavgeia'], now = new Da
         'Αν ναι, καταχωρίστε την έκταση/το γεγονός στον χάρτη (με σύνδεσμο στην απόφαση ως πηγή). ' +
         'Αν το ΦΕΚ ή η μελέτη έχει συνημμένο τοπογραφικό, χρησιμοποιήστε το για τα όρια.',
       url: `https://diavgeia.gov.gr/decision/view/${encodeURIComponent(d.ada)}`,
+      ada: d.ada,
     });
     if (ok) created++;
   }

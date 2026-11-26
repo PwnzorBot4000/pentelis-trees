@@ -1,6 +1,8 @@
 import './options.js';
 import { defineBoolean } from 'firebase-functions/params';
 import { onCall } from 'firebase-functions/v2/https';
+import { onDocumentCreated } from 'firebase-functions/v2/firestore';
+import { HttpsError } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { logger } from 'firebase-functions';
 import { requireAdmin } from './layers.js';
@@ -38,6 +40,27 @@ export const runMonitorsNow = onCall({ timeoutSeconds: 300 }, async (req) => {
 export const getMonitorConfig = onCall(async (req) => {
   requireAdmin(req);
   return loadConfig();
+});
+
+/** Νέα εργασία από Διαύγεια/ειδήσεις → ανάλυση του εγγράφου με Gemini, αν είναι ενεργή. */
+export const onTaskCreated = onDocumentCreated({ document: 'tasks/{taskId}', timeoutSeconds: 300, memory: '512MiB' }, async (event) => {
+  const source = event.data?.get('source');
+  if (source !== 'diavgeia' && source !== 'feed') return;
+  const cfg = await loadConfig();
+  if (!cfg.ai.enabled) return;
+  const { analyzeTask } = await import('./ai/analyze.js');
+  await analyzeTask(event.params.taskId, cfg.ai);
+});
+
+/** Κουμπί «Ανάλυση με AI» σε μια εργασία (λειτουργεί και όταν η αυτόματη ανάλυση είναι ανενεργή). */
+export const analyzeTaskNow = onCall({ timeoutSeconds: 300, memory: '512MiB' }, async (req) => {
+  requireAdmin(req);
+  const { taskId } = (req.data ?? {}) as { taskId?: string };
+  if (!taskId) throw new HttpsError('invalid-argument', 'Λείπει το taskId');
+  const cfg = await loadConfig();
+  const { analyzeTask } = await import('./ai/analyze.js');
+  await analyzeTask(taskId, cfg.ai, true);
+  return { ok: true };
 });
 
 /** Μηνιαίος υπολογισμός NDVI, 2η του μήνα. */

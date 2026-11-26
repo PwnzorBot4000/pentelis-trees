@@ -41,3 +41,9 @@ test('τελευταία επιβεβαίωση', () => {
   ], now);
   assert.deepEqual(s.lastVerification, { date: '2026-06-01', method: 'drone', outcome: 'partial' });
 });
+
+test('κήρυξη αναδασωτέας δεν αλλάζει την κατάσταση αλλά καταγράφεται', () => {
+  const s = summarize([{ type: 'declaration', date: '2026-10-26' }], now);
+  assert.equal(s.status, 'unassigned');
+  assert.equal(s.declaredDate, '2026-10-26');
+});

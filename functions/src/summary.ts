@@ -14,6 +14,7 @@ export function summarize(events: AreaEvent[], now = new Date()): AreaSummary {
     .filter((e) => e.type === 'commitment' && (!e.endDate || e.endDate >= today))
     .sort(byDateDesc);
   const verifications = events.filter((e) => e.type === 'verification').sort(byDateDesc);
+  const declarations = events.filter((e) => e.type === 'declaration').sort(byDateDesc);
 
   const organizations = [...new Set(
     [...plantings, ...commitments].map((e) => e.organization?.trim()).filter((o): o is string => !!o),
@@ -29,6 +30,7 @@ export function summarize(events: AreaEvent[], now = new Date()): AreaSummary {
     plantCount: plantings.reduce((sum, e) => sum + (typeof e.count === 'number' ? e.count : 0), 0),
     lastPlantingDate: plantings[0]?.date ?? null,
     commitmentUntil: commitments.length && !openEnded ? commitmentEnds[commitmentEnds.length - 1] : null,
+    declaredDate: declarations[0]?.date ?? null,
     lastVerification: lastV
       ? { date: lastV.date, method: lastV.method ?? null, outcome: lastV.outcome ?? null }
       : null,
