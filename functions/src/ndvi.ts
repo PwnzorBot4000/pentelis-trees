@@ -14,11 +14,12 @@ import { GoogleAuth } from 'google-auth-library';
 import { FieldValue } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { db } from './admin.js';
+import { region } from './region.js';
 import { isoDate } from './text.js';
 
-// Παράθυρα αναφοράς για την πυρκαγιά της 11/8/2024
-const PRE_FIRE: [string, string] = ['2024-06-01', '2024-08-10'];
-const POST_FIRE: [string, string] = ['2024-08-20', '2024-10-15'];
+// Παράθυρα αναφοράς πριν και μετά την πυρκαγιά (region.json)
+const PRE_FIRE = region.fire.ndviPreFire;
+const POST_FIRE = region.fire.ndviPostFire;
 const CURRENT_WINDOW_DAYS = 60;
 
 async function initEarthEngine(): Promise<void> {

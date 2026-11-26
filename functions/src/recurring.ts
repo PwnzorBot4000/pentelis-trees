@@ -1,4 +1,5 @@
 import { db } from './admin.js';
+import { region } from './region.js';
 import { createTaskOnce } from './tasks.js';
 import type { AreaSummary } from './types.js';
 
@@ -10,17 +11,17 @@ const CHECKLIST: { id: string; months: number[]; title: string; body: string; ur
   {
     id: 'dasarxeio',
     months: [1, 4, 7, 10],
-    title: 'Επικοινωνία με Δασαρχείο Πεντέλης',
+    title: `Επικοινωνία με ${region.forestService}`,
     body:
       'Ζητήστε ενημέρωση για νέες εγκεκριμένες φυτεύσεις, παραχωρήσεις/δεσμεύσεις εκτάσεων σε φορείς ' +
-      'και πρόοδο του Εθνικού Σχεδίου Αναδάσωσης (Τμήμα 2). Ζητήστε όρια σε shapefile/KML ή συντεταγμένες ΕΓΣΑ87.',
+      'και πρόοδο έργων αναδάσωσης (π.χ. Εθνικό Σχέδιο Αναδάσωσης). Ζητήστε όρια σε shapefile/KML ή συντεταγμένες ΕΓΣΑ87.',
   },
   {
     id: 'env-info-request',
     months: [2, 8],
     title: 'Αίτηση πρόσβασης σε περιβαλλοντική πληροφορία (ν. 3422/2006)',
     body:
-      'Αν το Δασαρχείο ή η Διεύθυνση Αναδασώσεων Αττικής δεν έχει δώσει τα πολύγωνα των μελετών αναδάσωσης, ' +
+      `Αν το ${region.forestService} ή η ${region.reforestationDirectorate} δεν έχει δώσει τα πολύγωνα των μελετών αναδάσωσης, ` +
       'υποβάλετε (ή επαναλάβετε) γραπτή αίτηση. Η υπηρεσία οφείλει να απαντήσει εντός μηνός.',
   },
   {

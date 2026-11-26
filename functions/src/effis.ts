@@ -2,6 +2,7 @@
  * Καμένες εκτάσεις από το EFFIS (Copernicus). Το WFS 1.0.0 δέχεται bbox σε lon,lat αλλά
  * επιστρέφει συντεταγμένες lat,lon — τις αντιστρέφουμε και ελέγχουμε ότι πέφτουν στο bbox.
  */
+import { region } from './region.js';
 
 export type BBox = [minLon: number, minLat: number, maxLon: number, maxLat: number];
 type Position = number[];
@@ -13,7 +14,7 @@ export interface BurntFeature {
   geometry: Geometry;
 }
 
-export const PENTELI_BBOX: BBox = [23.7, 37.95, 24.1, 38.25];
+export const REGION_BBOX: BBox = region.bbox;
 
 function mapPositions(g: Geometry, fn: (p: Position) => Position): Geometry {
   return g.type === 'Polygon'
@@ -27,7 +28,7 @@ function firstPosition(g: Geometry): Position {
 
 const inBBox = ([lon, lat]: Position, b: BBox) => lon >= b[0] - 1 && lon <= b[2] + 1 && lat >= b[1] - 1 && lat <= b[3] + 1;
 
-export async function fetchEffisBurntAreas(year: number, bbox: BBox = PENTELI_BBOX, minAreaHa = 0): Promise<BurntFeature[]> {
+export async function fetchEffisBurntAreas(year: number, bbox: BBox = REGION_BBOX, minAreaHa = 0): Promise<BurntFeature[]> {
   if (!Number.isInteger(year) || year < 2016 || year > 2100) throw new Error('Μη έγκυρο έτος (διαθέσιμα από 2016)');
   const url =
     'https://maps.effis.emergency.copernicus.eu/effis?service=WFS&version=1.0.0&request=GetFeature' +

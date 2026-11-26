@@ -1,4 +1,5 @@
 import { db } from '../admin.js';
+import { region } from '../region.js';
 
 /** Ρυθμίσεις παρακολούθησης· αλλάζουν από τη σελίδα «Ρυθμίσεις» της εφαρμογής (config/monitor). */
 export interface MonitorConfig {
@@ -24,16 +25,16 @@ export interface MonitorConfig {
 
 export const DEFAULT_CONFIG: MonitorConfig = {
   diavgeia: {
-    enabled: true,
-    searchTerms: ['αναδάσωση', 'αναδασωτέα', 'δενδροφύτευση', 'Πεντέλης', 'Πεντελικού', 'Εθνικό Σχέδιο Αναδάσωσης'],
-    placeKeywords: ['πεντελ', 'βαρναβα', 'διονυσ', 'σταματ', 'ντραφ', 'ροδοπολ', 'μελισσι', 'βριλησσ', 'νεα μακρη', 'παλλην', 'γερακα', 'ανθουσα', 'πικερμ', 'κηφισια'],
+    enabled: region.monitor.diavgeia.enabled,
+    searchTerms: region.monitor.diavgeia.searchTerms,
+    placeKeywords: region.monitor.diavgeia.placeKeywords,
     topicKeywords: ['αναδασ', 'δενδροφυτ', 'φυτευ', 'φυτευτ', 'σποροφυτ', 'πυροπληκτ', 'καμεν', 'αποκατασταση δασ', 'αποκατασταση των καμεν'],
-    alwaysInclude: ['σχεδιο αναδασωσησ, τμημα 2', 'σχεδιο αναδασωσησ – τμημα 2', 'σχεδιο αναδασωσησ - τμημα 2'],
+    alwaysInclude: region.monitor.diavgeia.alwaysInclude,
     lookbackDays: 30,
   },
   feeds: {
     enabled: true,
-    urls: ['https://penteli.gov.gr/feed/'],
+    urls: region.monitor.feeds,
     keywords: ['αναδασ', 'δενδροφυτ', 'φυτευ', 'σποροφυτ', 'εθελοντ'],
   },
   staleVerificationMonths: 12,

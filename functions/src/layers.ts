@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https';
 import { bucket, db } from './admin.js';
-import { fetchEffisBurntAreas, PENTELI_BBOX, type BBox, type BurntFeature } from './effis.js';
+import { fetchEffisBurntAreas, REGION_BBOX, type BBox, type BurntFeature } from './effis.js';
 
 export function requireAdmin(req: CallableRequest): string {
   if (!req.auth) throw new HttpsError('unauthenticated', 'Απαιτείται σύνδεση');
@@ -47,7 +47,7 @@ export const importEffisLayer = onCall({ timeoutSeconds: 120, memory: '512MiB' }
   };
   let features: BurntFeature[];
   try {
-    features = await fetchEffisBurntAreas(Number(year), bbox ?? PENTELI_BBOX, minAreaHa ?? 10);
+    features = await fetchEffisBurntAreas(Number(year), bbox ?? REGION_BBOX, minAreaHa ?? 10);
   } catch (err) {
     throw new HttpsError('unavailable', `EFFIS: ${(err as Error).message}`);
   }

@@ -4,12 +4,9 @@ import { useState, type FormEvent } from 'react';
 import { useAuth } from '../auth';
 import { db } from '../firebase';
 import { formatStremmata, geometryArea, parseGeoFile } from '../map/geo';
+import { region } from '../region';
 import type { Area, Precision } from '../types';
 import { Field } from './common';
-
-const MUNICIPALITIES = [
-  'Πεντέλης', 'Διονύσου', 'Μαραθώνα', 'Κηφισιάς', 'Ραφήνας-Πικερμίου', 'Παλλήνης', 'Βριλησσίων', 'Χαλανδρίου',
-];
 
 interface Props {
   area: Area | null;
@@ -24,7 +21,7 @@ interface Props {
 export function AreaForm({ area, drawn, drawingMode, onStartDrawing, onStopDrawing, onSetGeometry, onDone }: Props) {
   const { user } = useAuth();
   const [name, setName] = useState(area?.name ?? '');
-  const [municipality, setMunicipality] = useState(area?.municipality ?? 'Πεντέλης');
+  const [municipality, setMunicipality] = useState(area?.municipality ?? region.municipalities[0] ?? '');
   const [description, setDescription] = useState(area?.description ?? '');
   const [precision, setPrecision] = useState<Precision>(area?.precision ?? 'exact');
   const [busy, setBusy] = useState(false);
@@ -86,7 +83,7 @@ export function AreaForm({ area, drawn, drawingMode, onStartDrawing, onStopDrawi
       </Field>
       <Field label="Δήμος">
         <input list="municipalities" value={municipality} onChange={(e) => setMunicipality(e.target.value)} />
-        <datalist id="municipalities">{MUNICIPALITIES.map((m) => <option key={m} value={m} />)}</datalist>
+        <datalist id="municipalities">{region.municipalities.map((m) => <option key={m} value={m} />)}</datalist>
       </Field>
       <Field label="Περιγραφή">
         <textarea rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />

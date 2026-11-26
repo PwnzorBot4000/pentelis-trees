@@ -14,6 +14,7 @@ import { MapView, type DrawingState, type FireLayerData } from './map/MapView';
 import { SettingsPage } from './pages/SettingsPage';
 import { SubmissionsPage } from './pages/SubmissionsPage';
 import { TasksPage } from './pages/TasksPage';
+import { region } from './region';
 import { href, navigate, useRoute } from './route';
 
 type Panel = { kind: 'overview' } | { kind: 'new-area' } | { kind: 'edit-area'; id: string } | { kind: 'submit'; areaId: string | null };
@@ -100,7 +101,7 @@ export function App() {
     <header className="topbar">
       <a className="brand" href={href({ page: 'map' })} onClick={closePanel}>
         <img src="/favicon.svg" alt="" width={22} height={22} />
-        <span>Αναδάσωση Πεντέλης</span>
+        <span>{region.name}</span>
       </a>
       <nav>
         <a className={route.page === 'map' ? 'active' : ''} href={href({ page: 'map' })}>Χάρτης</a>

@@ -7,7 +7,7 @@
     "node": "22"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node scripts/copy-region.mjs",
     "build:watch": "tsc --watch",
     "test": "npm run build && node --test \"lib/**/*.test.js\""
   },

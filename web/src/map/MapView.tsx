@@ -1,6 +1,7 @@
 import { APIProvider, Map, useMap } from '@vis.gl/react-google-maps';
 import type { FeatureCollection, Geometry, Position } from 'geojson';
 import { useEffect, useRef, useState } from 'react';
+import { region } from '../region';
 import type { Area } from '../types';
 import { createMapType, getBasemap } from './basemaps';
 import { toFeatureCollection, verificationState, type PolygonFeature } from './geo';
@@ -34,7 +35,6 @@ interface Props {
 }
 
 const API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined) ?? '';
-const PENTELI = { lat: 38.08, lng: 23.88 };
 
 export function MapView(props: Props) {
   const attribution = getBasemap(props.basemap).attribution;
@@ -42,8 +42,8 @@ export function MapView(props: Props) {
     <div className="map-wrap">
       <APIProvider apiKey={API_KEY} language="el" region="GR">
         <Map
-          defaultCenter={PENTELI}
-          defaultZoom={12}
+          defaultCenter={region.map.center}
+          defaultZoom={region.map.zoom}
           gestureHandling="greedy"
           mapTypeControl={false}
           streetViewControl={false}

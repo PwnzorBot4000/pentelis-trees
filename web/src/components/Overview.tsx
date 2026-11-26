@@ -1,4 +1,5 @@
 import { useAuth } from '../auth';
+import { region } from '../region';
 import { href } from '../route';
 import { FIRE_COLOR, STATUS_COLORS, UNCOVERED_COLOR } from '../map/MapView';
 import { formatStremmata, verificationState, VERIFICATION_LABELS, type Coverage, type VerificationState } from '../map/geo';
@@ -41,10 +42,7 @@ export function Overview(p: Props) {
 
   return (
     <div className="panel">
-      <p className="intro">
-        Πού έχει γίνει δενδροφύτευση ή σποροφύτευση μετά την πυρκαγιά του Αυγούστου 2024, ποιες εκτάσεις έχουν
-        δεσμευτεί και τι έχει επιβεβαιωθεί οπτικά. Για εθελοντικές ομάδες που αποφασίζουν την επόμενη εξόρμηση.
-      </p>
+      <p className="intro">{region.intro}</p>
 
       {p.hasFire && (
         <div className="stats">
@@ -112,8 +110,8 @@ export function Overview(p: Props) {
             </label>
           )}
           <p className="hint">
-            «Χωρίς καταγραφή» δεν σημαίνει ότι επιτρέπεται φύτευση: κάθε εξόρμηση χρειάζεται έγκριση του
-            Δασαρχείου Πεντέλης, που ορίζει και τα είδη. Σε εκτάσεις που κάηκαν μία φορά το πεύκο συχνά
+            «Χωρίς καταγραφή» δεν σημαίνει ότι επιτρέπεται φύτευση: κάθε εξόρμηση χρειάζεται έγκριση της
+            αρμόδιας δασικής υπηρεσίας ({region.forestService}), που ορίζει και τα είδη. Σε εκτάσεις που κάηκαν μία φορά το πεύκο συχνά
             αναγεννάται μόνο του· προτεραιότητα έχουν όσες έχουν καεί επανειλημμένα.
           </p>
         </fieldset>
