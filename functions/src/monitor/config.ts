@@ -1,12 +1,26 @@
 import { db } from '../admin.js';
 import { region } from '../region.js';
 
+/** Μονάδα φορέα στη Διαύγεια (π.χ. Δασαρχείο) της οποίας ελέγχονται όλες οι αναρτήσεις. */
+export interface DiavgeiaUnit {
+  /** Κωδικός μονάδας της Διαύγειας (π.χ. 100073985). */
+  uid: string;
+  label: string;
+  /**
+   * false: η μονάδα καλύπτει μόνο την περιοχή μας, αρκεί ένα θέμα (π.χ. «αναδασωτέας»).
+   * true: η μονάδα καλύπτει ευρύτερη περιοχή, χρειάζεται και τόπος στο θέμα.
+   */
+  requirePlace: boolean;
+}
+
 /** Ρυθμίσεις παρακολούθησης· αλλάζουν από τη σελίδα «Ρυθμίσεις» της εφαρμογής (config/monitor). */
 export interface MonitorConfig {
   diavgeia: {
     enabled: boolean;
     /** Όροι που αναζητούνται στο θέμα των αποφάσεων (μία αναζήτηση ανά όρο). */
     searchTerms: string[];
+    /** Μονάδες των οποίων ελέγχονται όλες οι αναρτήσεις (μία αναζήτηση ανά μονάδα). */
+    units: DiavgeiaUnit[];
     /** Η απόφαση κρατιέται αν το θέμα περιέχει κάποιον τόπο ΚΑΙ κάποιο θέμα... */
     placeKeywords: string[];
     topicKeywords: string[];
@@ -36,6 +50,7 @@ export const DEFAULT_CONFIG: MonitorConfig = {
   diavgeia: {
     enabled: region.monitor.diavgeia.enabled,
     searchTerms: region.monitor.diavgeia.searchTerms,
+    units: region.monitor.diavgeia.units ?? [],
     placeKeywords: region.monitor.diavgeia.placeKeywords,
     topicKeywords: ['αναδασ', 'δενδροφυτ', 'φυτευ', 'φυτευτ', 'σποροφυτ', 'καμεν', 'αποκατασταση δασ', 'αποκατασταση των καμεν'],
     alwaysInclude: region.monitor.diavgeia.alwaysInclude,

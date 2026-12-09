@@ -9,7 +9,13 @@ export interface RegionConfig {
   bbox: [minLon: number, minLat: number, maxLon: number, maxLat: number];
   fire: { date: string; name: string };
   monitor: {
-    diavgeia: { enabled: boolean; searchTerms: string[]; placeKeywords: string[]; alwaysInclude: string[] };
+    diavgeia: {
+      enabled: boolean;
+      searchTerms: string[];
+      units?: { uid: string; label: string; requirePlace: boolean }[];
+      placeKeywords: string[];
+      alwaysInclude: string[];
+    };
     feeds: string[];
   };
 }

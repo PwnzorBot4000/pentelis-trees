@@ -5,7 +5,7 @@ import type { MonitorConfig } from './config.js';
 
 const API = 'https://diavgeia.gov.gr/opendata/search.json';
 const PAGE_SIZE = 100;
-/** Ασφάλεια: έως 5.000 αποφάσεις ανά όρο και ανά διάστημα */
+/** Ασφάλεια: έως 5.000 αποφάσεις ανά όρο/μονάδα και ανά διάστημα */
 const MAX_PAGES = 50;
 const DAY = 86_400_000;
 /**
@@ -20,6 +20,7 @@ interface Decision {
   subject: string;
   issueDate: number;
   organizationId: string;
+  unitIds?: string[];
   decisionTypeId: string;
 }
 
@@ -35,9 +36,12 @@ export interface CheckResult {
   errors: number;
 }
 
-export function isRelevant(subject: string, cfg: MonitorConfig['diavgeia']): boolean {
+export function isRelevant(subject: string, cfg: MonitorConfig['diavgeia'], unitIds: string[] = []): boolean {
   if (containsAny(subject, cfg.alwaysInclude)) return true;
-  return containsAny(subject, cfg.placeKeywords) && containsAny(subject, cfg.topicKeywords);
+  if (!containsAny(subject, cfg.topicKeywords)) return false;
+  // Οι τοπικές υπηρεσίες (π.χ. το Δασαρχείο) συχνά δεν γράφουν τόπο στο θέμα.
+  const local = cfg.units.some((u) => !u.requirePlace && unitIds.includes(u.uid));
+  return local || containsAny(subject, cfg.placeKeywords);
 }
 
 /** Οι παράμετροι ημερομηνιών μιας αναζήτησης (ανάρτηση στο range, έκδοση έως 179 ημέρες πριν το τέλος). */
@@ -50,23 +54,25 @@ export function dateParams(range: DateRange): Record<string, string> {
   };
 }
 
-async function search(term: string, range: DateRange): Promise<Decision[]> {
+/** Αναζήτηση με όρο στο θέμα ή με μονάδα (π.χ. { subject: 'αναδάσωση' } ή { unit: '100073985' }). */
+async function search(filter: { subject: string } | { unit: string }, range: DateRange): Promise<Decision[]> {
   const out: Decision[] = [];
+  const [key, value] = Object.entries(filter)[0];
   for (let page = 0; page < MAX_PAGES; page++) {
     const url = new URL(API);
-    url.searchParams.set('subject', term);
+    url.searchParams.set(key, value);
     for (const [k, v] of Object.entries(dateParams(range))) url.searchParams.set(k, v);
     url.searchParams.set('size', String(PAGE_SIZE));
     url.searchParams.set('page', String(page));
     const res = await fetch(url, { headers: { Accept: 'application/json' } });
-    if (!res.ok) throw new Error(`Διαύγεια ${res.status} για «${term}»`);
+    if (!res.ok) throw new Error(`Διαύγεια ${res.status} για «${value}»`);
     const body = (await res.json()) as { decisions?: Decision[] };
     const decisions = body.decisions ?? [];
     out.push(...decisions);
     if (decisions.length < PAGE_SIZE) return out;
     await new Promise((r) => setTimeout(r, 150)); // ευγένεια προς το δημόσιο API
   }
-  logger.warn('Διαύγεια: έφτασε το όριο σελίδων', { term, range: dateParams(range) });
+  logger.warn('Διαύγεια: έφτασε το όριο σελίδων', { filter, range: dateParams(range) });
   return out;
 }
 
@@ -77,19 +83,23 @@ async function search(term: string, range: DateRange): Promise<Decision[]> {
 export async function checkDiavgeia(cfg: MonitorConfig['diavgeia'], range: DateRange, opts: { skipAi?: boolean } = {}): Promise<CheckResult> {
   const seen = new Map<string, Decision>();
   let errors = 0;
-  for (const term of cfg.searchTerms) {
+  const filters = [
+    ...cfg.searchTerms.map((subject) => ({ subject })),
+    ...cfg.units.map((u) => ({ unit: u.uid })),
+  ];
+  for (const filter of filters) {
     try {
-      for (const d of await search(term, range)) seen.set(d.ada, d);
+      for (const d of await search(filter, range)) seen.set(d.ada, d);
     } catch (err) {
       errors++;
-      logger.warn('Αποτυχία αναζήτησης στη Διαύγεια', { term, err: String(err) });
+      logger.warn('Αποτυχία αναζήτησης στη Διαύγεια', { filter, err: String(err) });
     }
   }
 
   let created = 0;
   for (const d of seen.values()) {
     const subject = d.subject.replace(/\s+/g, ' ').trim();
-    if (!isRelevant(subject, cfg)) continue;
+    if (!isRelevant(subject, cfg, d.unitIds)) continue;
     const ok = await createTaskOnce(`diavgeia:${d.ada}`, {
       source: 'diavgeia',
       title: `Διαύγεια: ${truncate(subject, 140)}`,

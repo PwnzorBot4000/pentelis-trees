@@ -104,10 +104,13 @@ const am = await getDocs(query(collection(db, 'tasks'), where('ada', '==', '96Ψ
 check('καθημερινός έλεγχος βρίσκει καθυστερημένη ανάρτηση', am.docs.length === 1);
 
 // Αναζήτηση προς τα πίσω: κήρυξη αναδασωτέας 7.874 στρ. (πυρκαγιά 2024), έκδοση 06/12/2024, ανάρτηση 04/02/2025
-const backfill = await call('backfillDiavgeiaNow', { from: '2025-01-25', to: '2025-02-10' });
+const backfill = await call('backfillDiavgeiaNow', { from: '2025-01-25', to: '2025-02-27' });
 check('αναζήτηση προς τα πίσω', backfill.data.months === 2 && backfill.data.errors === 0, JSON.stringify(backfill.data));
 const old = await getDocs(query(collection(db, 'tasks'), where('ada', '==', '6Κ5Μ4653Π8-ΜΧ6')));
 check('βρέθηκε η κήρυξη του 2025, σημαδεμένη χωρίς AI', old.docs.length === 1 && old.docs[0].data().skipAi === true);
+// Μονάδα Δασαρχείου: απαγορευτική διάταξη χωρίς τόπο στο θέμα (ανάρτηση 26/02/2025)
+const unitTask = await getDocs(query(collection(db, 'tasks'), where('ada', '==', 'ΨΙΘΡ4653Π8-Α33')));
+check('μονάδα Διαύγειας: απόφαση Δασαρχείου χωρίς τόπο στο θέμα', unitTask.docs.length === 1);
 
 // Έγκριση αναφοράς → γεγονός, δημόσια φωτογραφία, ενημερωμένη κατάσταση
 await updateDoc(doc(db, 'submissions', subRef.id), { status: 'approved', areaId: 'demo-polygon', reviewedBy: auth.currentUser.uid, reviewedAt: serverTimestamp() });

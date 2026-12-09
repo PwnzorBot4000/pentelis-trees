@@ -153,8 +153,14 @@ function LayersSection({ layers }: { layers: Layer[] }) {
 
 // --- Παρακολούθηση πηγών ------------------------------------------------------
 
+interface DiavgeiaUnit {
+  uid: string;
+  label: string;
+  requirePlace: boolean;
+}
+
 interface MonitorConfig {
-  diavgeia: { enabled: boolean; searchTerms: string[]; placeKeywords: string[]; topicKeywords: string[]; alwaysInclude: string[]; lookbackDays: number };
+  diavgeia: { enabled: boolean; searchTerms: string[]; units: DiavgeiaUnit[]; placeKeywords: string[]; topicKeywords: string[]; alwaysInclude: string[]; lookbackDays: number };
   feeds: { enabled: boolean; urls: string[]; keywords: string[] };
   ai: { enabled: boolean; model: string; autoDismissIrrelevant: boolean; maxPerDay: number };
   staleVerificationMonths: number;
@@ -167,6 +173,32 @@ function ListField({ label, value, onChange, hint }: { label: string; value: str
     <Field label={label} hint={hint ?? 'Ένα ανά γραμμή'}>
       <textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => onChange(linesToList(text))} />
     </Field>
+  );
+}
+
+function UnitsField({ value, onChange }: { value: DiavgeiaUnit[]; onChange: (v: DiavgeiaUnit[]) => void }) {
+  const set = (i: number, patch: Partial<DiavgeiaUnit>) => onChange(value.map((u, j) => (j === i ? { ...u, ...patch } : u)));
+  return (
+    <fieldset className="form">
+      <legend>Μονάδες φορέων (όλες οι αναρτήσεις τους)</legend>
+      <p className="hint">
+        Ελέγχονται όλες οι αποφάσεις της μονάδας, όχι μόνο όσες ταιριάζουν στους όρους αναζήτησης. Ο κωδικός μονάδας
+        βρίσκεται στη λίστα μονάδων του φορέα, π.χ. για το ΥΠΕΝ:{' '}
+        <a href="https://diavgeia.gov.gr/opendata/organizations/100015996/units.json" target="_blank" rel="noreferrer">opendata/organizations/100015996/units.json</a>.
+        Χωρίς «απαιτείται τόπος» αρκεί ένα θέμα — για υπηρεσίες που καλύπτουν μόνο την περιοχή μας (π.χ. Δασαρχείο).
+      </p>
+      {value.map((u, i) => (
+        <div className="row unit" key={i}>
+          <Field label="Κωδικός"><input value={u.uid} inputMode="numeric" onChange={(e) => set(i, { uid: e.target.value.trim() })} /></Field>
+          <Field label="Όνομα"><input value={u.label} onChange={(e) => set(i, { label: e.target.value })} /></Field>
+          <label className="check"><input type="checkbox" checked={u.requirePlace} onChange={(e) => set(i, { requirePlace: e.target.checked })} /> Απαιτείται τόπος</label>
+          <button type="button" className="link danger" onClick={() => onChange(value.filter((_, j) => j !== i))}>Αφαίρεση</button>
+        </div>
+      ))}
+      <div className="actions">
+        <button type="button" className="secondary" onClick={() => onChange([...value, { uid: '', label: '', requirePlace: true }])}>Προσθήκη μονάδας</button>
+      </div>
+    </fieldset>
   );
 }
 
@@ -185,7 +217,8 @@ function MonitorSection() {
   const d = cfg.diavgeia;
   const f = cfg.feeds;
   async function save() {
-    await setDoc(doc(db, 'config', 'monitor'), cfg!);
+    const units = cfg!.diavgeia.units.filter((u) => /^\d+$/.test(u.uid));
+    await setDoc(doc(db, 'config', 'monitor'), { ...cfg!, diavgeia: { ...cfg!.diavgeia, units } });
     setMsg('Αποθηκεύτηκε.');
   }
 
@@ -197,11 +230,12 @@ function MonitorSection() {
       <h3>Διαύγεια</h3>
       <label className="check"><input type="checkbox" checked={d.enabled} onChange={(e) => setCfg({ ...cfg, diavgeia: { ...d, enabled: e.target.checked } })} /> Ενεργή</label>
       <ListField label="Όροι αναζήτησης (στο θέμα της απόφασης)" value={d.searchTerms} onChange={(v) => setCfg({ ...cfg, diavgeia: { ...d, searchTerms: v } })} />
+      <UnitsField value={d.units} onChange={(v) => setCfg({ ...cfg, diavgeia: { ...d, units: v } })} />
       <div className="row">
         <ListField label="Τόποι" value={d.placeKeywords} onChange={(v) => setCfg({ ...cfg, diavgeia: { ...d, placeKeywords: v } })} hint="Αρχή λέξης, χωρίς τόνους" />
         <ListField label="Θέματα" value={d.topicKeywords} onChange={(v) => setCfg({ ...cfg, diavgeia: { ...d, topicKeywords: v } })} hint="Αρχή λέξης, χωρίς τόνους" />
       </div>
-      <p className="hint">Μια απόφαση κρατιέται αν το θέμα της περιέχει κάποιον τόπο <em>και</em> κάποιο θέμα, ή κάποια από τις παρακάτω φράσεις.</p>
+      <p className="hint">Μια απόφαση κρατιέται αν το θέμα της περιέχει κάποιον τόπο <em>και</em> κάποιο θέμα (για μονάδες χωρίς «απαιτείται τόπος»: μόνο θέμα), ή κάποια από τις παρακάτω φράσεις.</p>
       <ListField label="Πάντα σχετικές φράσεις" value={d.alwaysInclude} onChange={(v) => setCfg({ ...cfg, diavgeia: { ...d, alwaysInclude: v } })} />
       <Field label="Πρώτος έλεγχος: αναρτήσεις των τελευταίων (ημέρες)" hint="Οι επόμενοι έλεγχοι συνεχίζουν από τον τελευταίο επιτυχημένο.">
         <input type="number" min={1} max={365} value={d.lookbackDays} onChange={(e) => setCfg({ ...cfg, diavgeia: { ...d, lookbackDays: Number(e.target.value) } })} />
