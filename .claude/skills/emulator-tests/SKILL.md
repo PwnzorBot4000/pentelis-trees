@@ -34,6 +34,7 @@ npx firebase emulators:start --project demo-pentelis-trees --only auth,firestore
 
 ```sh
 npm run seed -- --demo      # πυρκαγιά από EFFIS (διαδίκτυο), δείγμα εκτάσεων, δοκιμαστική πολυγωνική έκταση
+npm run seed -- --fire 2022-07-19   # προαιρετικά: και παλαιότερη πυρκαγιά (σταυρωτή διαγράμμιση όπου επικαλύπτονται)
 npm run test:e2e            # κανόνες, ρόλοι, EFFIS, Διαύγεια, αναζήτηση προς τα πίσω, έγκριση αναφορών
 ```
 

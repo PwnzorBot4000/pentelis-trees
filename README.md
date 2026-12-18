@@ -45,6 +45,7 @@ npm run install:all
 cp web/.env.example web/.env.local     # VITE_USE_EMULATORS=true· προαιρετικά VITE_GOOGLE_MAPS_API_KEY
 npm run emulators                      # τερματικό 1 (UI: http://127.0.0.1:4000)
 npm run seed -- --demo                 # τερματικό 2: πυρκαγιά 2024 από EFFIS + γνωστές φυτεύσεις
+npm run seed -- --fire 2022-07-19      # προαιρετικά: και παλαιότερη πυρκαγιά (σταυρωτή διαγράμμιση στις επικαλύψεις)
 npm run dev                            # http://localhost:5173
 ```
 

@@ -2,9 +2,11 @@
  * Γεμίζει τους τοπικούς emulators με:
  *  - την περίμετρο της πυρκαγιάς του region.json από το EFFIS (ζωντανή λήψη),
  *  - τις εκτάσεις και εργασίες του data/sample-areas.json (θέσεις «κατά προσέγγιση»),
- *  - (με --demo) μια ΔΟΚΙΜΑΣΤΙΚΗ πολυγωνική έκταση στο κέντρο του χάρτη, για να φαίνονται τα χρώματα/υπολογισμοί.
+ *  - (με --demo) μια ΔΟΚΙΜΑΣΤΙΚΗ πολυγωνική έκταση στο κέντρο του χάρτη, για να φαίνονται τα χρώματα/υπολογισμοί,
+ *  - (με --fire ΕΕΕΕ-ΜΜ-ΗΗ, επαναλαμβανόμενο) επιπλέον πυρκαγιές από το EFFIS με αυτή την ημερομηνία έναρξης,
+ *    π.χ. για να φαίνονται οι εκτάσεις που κάηκαν πολλές φορές (σταυρωτή διαγράμμιση).
  *
- * Χρήση (με τους emulators σε λειτουργία): npm run seed [-- --demo]
+ * Χρήση (με τους emulators σε λειτουργία): npm run seed [-- --demo] [--fire 2022-07-19]
  * Απαιτεί `npm --prefix functions run build`.
  */
 import { readFileSync } from 'node:fs';
@@ -28,21 +30,33 @@ const readJson = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url
 const region = readJson('../region.json');
 const sample = readJson('../data/sample-areas.json');
 const demo = process.argv.includes('--demo');
+// --fire ΕΕΕΕ-ΜΜ-ΗΗ (επαναλαμβανόμενο): επιπλέον, παλαιότερες πυρκαγιές από το EFFIS, π.χ. για επικαλύψεις
+const extraFires = process.argv.flatMap((a, i, all) => (a === '--fire' ? [all[i + 1]] : []));
+for (const date of extraFires) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? '')) throw new Error(`--fire: αναμενόταν ημερομηνία ΕΕΕΕ-ΜΜ-ΗΗ, όχι «${date}»`);
+}
 const point = ([lat, lng]) => JSON.stringify({ type: 'Point', coordinates: [lng, lat] });
 
-// 1. Περίμετρος πυρκαγιάς
-const year = Number(region.fire.date.slice(0, 4));
-const existing = await db.collection('layers').where('year', '==', year).where('kind', '==', 'fire').get();
-if (existing.empty) {
-  const features = (await fetchEffisBurntAreas(year)).filter((f) => f.properties.fireDate.startsWith(region.fire.date));
-  if (!features.length) throw new Error(`Δεν βρέθηκε πυρκαγιά με ημερομηνία ${region.fire.date} στο EFFIS (bbox του region.json)`);
+// 1. Περίμετροι πυρκαγιών: του region.json και όσες ζητήθηκαν με --fire
+async function seedFire(date, name) {
+  const year = Number(date.slice(0, 4));
+  const existing = await db.collection('layers').where('year', '==', year).where('kind', '==', 'fire').get();
+  if (!existing.empty) {
+    console.log(`• Η περίμετρος του ${year} υπάρχει ήδη`);
+    return;
+  }
+  const features = (await fetchEffisBurntAreas(year)).filter((f) => f.properties.fireDate.startsWith(date));
+  if (!features.length) throw new Error(`Δεν βρέθηκε πυρκαγιά με ημερομηνία ${date} στο EFFIS (bbox του region.json)`);
   await saveLayer({
-    name: region.fire.name, kind: 'fire', year, source: 'EFFIS – Copernicus',
+    name, kind: 'fire', year, source: 'EFFIS – Copernicus',
     sourceUrl: 'https://forest-fire.emergency.copernicus.eu/',
   }, features, null);
-  console.log(`✓ Περίμετρος πυρκαγιάς: ${features.map((f) => f.properties.areaHa).join(' + ')} ha`);
-} else {
-  console.log(`• Η περίμετρος του ${year} υπάρχει ήδη`);
+  console.log(`✓ ${name}: ${features.map((f) => f.properties.areaHa).join(' + ')} ha`);
+}
+
+await seedFire(region.fire.date, region.fire.name);
+for (const date of extraFires) {
+  await seedFire(date, `Πυρκαγιά ${new Date(date).toLocaleDateString('el-GR')} (EFFIS)`);
 }
 
 // 2. Εκτάσεις
