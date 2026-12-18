@@ -1,7 +1,7 @@
 import { useAuth } from '../auth';
 import { region } from '../region';
 import { href } from '../route';
-import { FIRE_COLOR, STATUS_COLORS, UNCOVERED_COLOR } from '../map/MapView';
+import { FIRE_COLOR, OLD_FIRE_COLOR, STATUS_COLORS, UNCOVERED_COLOR } from '../map/MapView';
 import { formatStremmata, verificationState, VERIFICATION_LABELS, type Coverage, type VerificationState } from '../map/geo';
 import { STATUS_LABELS, type Area, type AreaStatus, type Layer } from '../types';
 import { StatusBadge, VerificationBadge } from './common';
@@ -98,10 +98,16 @@ export function Overview(p: Props) {
           {p.fireLayers.map((l, i) => (
             <label key={l.id} className="check">
               <input type="checkbox" checked={!p.hiddenLayers.has(l.id)} onChange={() => p.onToggleLayer(l.id)} />
-              <span className="swatch" style={{ background: i === 0 ? FIRE_COLOR : '#6d4c41', opacity: 0.6 }} />
+              <span className="swatch hatch" style={{ color: i === 0 ? FIRE_COLOR : OLD_FIRE_COLOR }} />
               {l.name}
             </label>
           ))}
+          {p.fireLayers.length > 1 && (
+            <div className="check legend">
+              <span className="swatch hatch cross" style={{ color: FIRE_COLOR, ['--cross' as string]: OLD_FIRE_COLOR }} />
+              Κάηκε περισσότερες από μία φορές
+            </div>
+          )}
           {p.hasFire && (
             <label className="check">
               <input type="checkbox" checked={f.showUncovered} onChange={() => p.onFilters({ ...f, showUncovered: !f.showUncovered })} />

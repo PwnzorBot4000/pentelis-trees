@@ -107,6 +107,14 @@ legend { font-weight: 600; padding: 0 0.3rem; }
 .filters summary { cursor: pointer; font-weight: 600; margin: 0.5rem 0; }
 .check { display: flex; align-items: center; gap: 0.4rem; margin: 0.2rem 0; }
 .swatch { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+/* Δείγματα διαγράμμισης πυρκαγιών, όπως στον χάρτη: «/» στο χρώμα του επιπέδου, «\» όπου κάηκε πολλές φορές */
+.swatch.hatch { opacity: 0.85; background: repeating-linear-gradient(-45deg, currentColor 0 1.33px, transparent 1.33px 4px); }
+.swatch.hatch.cross {
+  background:
+    repeating-linear-gradient(45deg, var(--cross) 0 1.33px, transparent 1.33px 4px),
+    repeating-linear-gradient(-45deg, currentColor 0 1.33px, transparent 1.33px 4px);
+}
+.check.legend { padding-left: 1.3rem; }
 .back { margin-bottom: 0.3rem; }
 
 .badge { display: inline-block; font-size: 0.75rem; padding: 0.05rem 0.45rem; border-radius: 10px; color: #fff; white-space: nowrap; }

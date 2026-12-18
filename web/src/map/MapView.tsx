@@ -4,10 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import { region } from '../region';
 import type { Area } from '../types';
 import { createMapType, getBasemap } from './basemaps';
+import { createHatchOverlay, type HatchOverlay } from './hatch';
 import { toFeatureCollection, verificationState, type PolygonFeature } from './geo';
 
 export const STATUS_COLORS = { planted: '#2e7d32', committed: '#ef8f00', unassigned: '#5c6bc0' } as const;
 export const FIRE_COLOR = '#d84315';
+/** Παλαιότερες πυρκαγιές, και η δεύτερη ρίγα («\») όπου η γη κάηκε πολλές φορές. */
+export const OLD_FIRE_COLOR = '#6d4c41';
 export const UNCOVERED_COLOR = '#1565c0';
 
 export interface FireLayerData {
@@ -114,6 +117,22 @@ function useDataLayer(): google.maps.Data | null {
   return layer;
 }
 
+function useHatchOverlay(): HatchOverlay | null {
+  const map = useMap();
+  const [overlay, setOverlay] = useState<HatchOverlay | null>(null);
+  useEffect(() => {
+    if (!map) return;
+    const o = createHatchOverlay(OLD_FIRE_COLOR);
+    o.setMap(map);
+    setOverlay(o);
+    return () => {
+      o.setMap(null);
+      setOverlay(null);
+    };
+  }, [map]);
+  return overlay;
+}
+
 function replaceFeatures(layer: google.maps.Data, fc: FeatureCollection | null) {
   layer.forEach((f) => layer.remove(f));
   if (fc) layer.addGeoJson(fc);
@@ -122,7 +141,12 @@ function replaceFeatures(layer: google.maps.Data, fc: FeatureCollection | null) 
 function FireLayers({ layers, skipFit }: { layers: FireLayerData[]; skipFit: boolean }) {
   const map = useMap();
   const layer = useDataLayer();
+  const hatch = useHatchOverlay();
   const fitted = useRef(false);
+  useEffect(() => {
+    // Γέμισμα με ρίγες, από την παλαιότερη πυρκαγιά προς τη νεότερη
+    hatch?.setLayers([...layers].reverse().map((l) => ({ data: l.data, color: l.latest ? FIRE_COLOR : OLD_FIRE_COLOR })));
+  }, [hatch, layers]);
   useEffect(() => {
     if (!layer) return;
     layer.forEach((f) => layer.remove(f));
@@ -133,8 +157,7 @@ function FireLayers({ layers, skipFit }: { layers: FireLayerData[]; skipFit: boo
       const latest = f.getProperty('latest') === true;
       return {
         clickable: false,
-        fillColor: latest ? FIRE_COLOR : '#6d4c41',
-        fillOpacity: latest ? 0.14 : 0.1,
+        fillOpacity: 0, // το γέμισμα το κάνει το HatchOverlay
         strokeColor: latest ? '#bf360c' : '#4e342e',
         strokeWeight: 1,
         zIndex: 1,
