@@ -22,7 +22,9 @@
 3. **Authentication → Sign-in method → Google → Enable**. Στα *Authorized domains* προσθέστε το δικό σας
    domain αν χρησιμοποιήσετε άλλο από `<project>.web.app`.
 4. **Project settings → Your apps → Web app (</>)**: καταχωρίστε εφαρμογή και αντιγράψτε τις τιμές στο
-   `web/.env.local` (`VITE_FIREBASE_*`), με `VITE_USE_EMULATORS=false`.
+   `web/.env.production.local` (`VITE_FIREBASE_*`), με `VITE_USE_EMULATORS=false`. Αυτό το αρχείο διαβάζει
+   μόνο το build (άρα και το deploy)· για τοπική ανάπτυξη με emulators υπάρχει το `web/.env.development.local`
+   (βλ. `web/.env.example`). Όχι σκέτο `web/.env.local`: το διαβάζουν και οι δύο λειτουργίες.
 
 ## 3. Google Maps
 
@@ -33,7 +35,8 @@
    - *API restrictions*: μόνο Maps JavaScript API
 3. **APIs & Services → Maps JavaScript API → Quotas**: ημερήσιο όριο φορτώσεων χάρτη (π.χ. 300/ημέρα),
    ώστε να μην ξεπεραστεί ποτέ το δωρεάν μηνιαίο όριο.
-4. Το κλειδί μπαίνει στο `web/.env.local` ως `VITE_GOOGLE_MAPS_API_KEY`. Είναι δημόσιο (φαίνεται στον
+4. Το κλειδί μπαίνει στο `web/.env.production.local` ως `VITE_GOOGLE_MAPS_API_KEY` (και στο
+   `web/.env.development.local`, αν θέλετε χάρτη Google και τοπικά). Είναι δημόσιο (φαίνεται στον
    browser)· η προστασία είναι οι περιορισμοί του βήματος 2.
 
 ## 4. Ανάπτυξη
@@ -156,7 +159,7 @@ scripts/allow-public-callables.sh <project-id>
 1. Λογαριασμός στο https://dataspace.copernicus.eu.
 2. Sentinel Hub Dashboard → **Configuration Utility → New configuration** (π.χ. από το πρότυπο
    «Simple Sentinel-2 L2A»), με layer `TRUE_COLOR`.
-3. Το *Instance ID* μπαίνει στο `web/.env.local` ως `VITE_CDSE_INSTANCE_ID` (και `VITE_CDSE_LAYER` αν
+3. Το *Instance ID* μπαίνει στο `web/.env.production.local` ως `VITE_CDSE_INSTANCE_ID` (και `VITE_CDSE_LAYER` αν
    το layer έχει άλλο όνομα). Μετά: `npx firebase deploy --only hosting`.
 
 Το υπόβαθρο εμφανίζεται ως «Sentinel-2 ανά μήνα» με επιλογή μήνα. Δεν έχει δοκιμαστεί με πραγματικό instance.

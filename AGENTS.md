@@ -51,7 +51,7 @@ npx --prefix web tsc -b             # έλεγχος τύπων web (ή: npm --p
 - **StrictMode**: αντικείμενα του Google Maps (π.χ. `google.maps.Data`) δημιουργούνται σε `useEffect` με cleanup, όχι σε ref κατά το render.
 - **Emulators και triggers**: ο functions emulator μπορεί να καθυστερήσει triggers πίσω από άλλες εκτελέσεις (π.χ. αναλύσεις AI). Οι δοκιμές περιμένουν έως 60 s.
 - **NDVI και εποχικότητα**: συγκρίνετε πάντα ίδιο ημερολογιακό παράθυρο μεταξύ ετών· σύγκριση καλοκαιριού με φθινόπωρο δείχνει ψευδή «ανάκαμψη».
-- **`web/.env.local`** έχει συνήθως τη ρύθμιση παραγωγής του χρήστη· για emulators δώστε `VITE_*` ως μεταβλητές περιβάλλοντος (βλ. skill), μην το αλλάζετε.
+- **Ρυθμίσεις web ανά λειτουργία Vite**: `web/.env.production.local` (παραγωγή· το διαβάζει το build, άρα και το deploy) και `web/.env.development.local` (emulators· το διαβάζει το `npm run dev`). Όχι σκέτο `web/.env.local`: το διαβάζουν και οι δύο, και μια ρύθμιση emulators θα έφτανε στην παραγωγή. Μην αλλάζετε αυτά τα αρχεία και μην τυπώνετε τις τιμές τους.
 - **Νέα GCP projects**: ο default compute service account δεν έχει ρόλους, οι callables χρειάζονται `allUsers` invoker, το bucket χρειάζεται CORS. Λύσεις στο `docs/SETUP.md` και στα `scripts/*.sh`.
 - **Το `pkill -f <μοτίβο>`** ταιριάζει και το ίδιο το shell που το εκτελεί. Για να σταματήσετε emulators: `pgrep -f "[f]irebase emulators:start"` κ.λπ. και `kill` ανά PID.
 - **zsh**: το `"$var:κάτι"` ερμηνεύεται ως modifier της μεταβλητής — γράφετε `"${var}:κάτι"` (π.χ. σε URL του Vertex `…/models/${m}:generateContent`).
@@ -60,5 +60,5 @@ npx --prefix web tsc -b             # έλεγχος τύπων web (ή: npm --p
 
 - Deploy (`firebase deploy`), αλλαγές IAM, ενεργοποίηση/απενεργοποίηση APIs ή άλλες αλλαγές στο project `pentelis-trees` του Google Cloud.
 - Κλήσεις που κοστίζουν (`test:ai`, μαζικές αναλύσεις AI).
-- Commit/push. Όταν ζητηθεί: commits ανά λογική αλλαγή, χωρίς `functions/.env.local`, `web/.env.local`, `emulator-data/`.
+- Commit/push. Όταν ζητηθεί: commits ανά λογική αλλαγή, χωρίς αρχεία `.env*.local`, `emulator-data/`.
 - Αλλαγή του `emulator-data/` (τοπικά δεδομένα του χρήστη).

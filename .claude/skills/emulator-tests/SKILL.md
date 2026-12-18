@@ -51,14 +51,16 @@ npm run test:e2e            # κανόνες, ρόλοι, EFFIS, Διαύγει�
 
 ## 5. Οπτικός έλεγχος (προαιρετικά)
 
-Το `web/.env.local` του χρήστη έχει συνήθως τη ρύθμιση **παραγωγής** — μην το αλλάζετε. Δώστε τις ρυθμίσεις
-των emulators ως μεταβλητές περιβάλλοντος (υπερισχύουν του `.env.local` στο Vite):
+Ο dev server διαβάζει το `web/.env.development.local` (emulators)· η ρύθμιση παραγωγής είναι στο
+`web/.env.production.local` και τη διαβάζει μόνο το build. Μην τα αλλάζετε και μην τυπώνετε τις τιμές τους. Αν
+λείπει το `.env.development.local`, δείτε το `web/.env.example`.
 
 ```sh
-cd web && VITE_USE_EMULATORS=true VITE_FIREBASE_PROJECT_ID=demo-pentelis-trees \
-  VITE_FIREBASE_STORAGE_BUCKET=demo-pentelis-trees.appspot.com VITE_FIREBASE_AUTH_DOMAIN=demo-pentelis-trees.firebaseapp.com \
-  npx vite --port 5173 --strictPort
+npx --prefix web vite --port 5173 --strictPort
 ```
+
+Για έλεγχο ότι ο dev server βλέπει τους emulators χωρίς να φανούν κλειδιά: `loadEnv('development', 'web', 'VITE_')`
+του Vite και εκτύπωση μόνο του `VITE_USE_EMULATORS`.
 
 στο παρασκήνιο, και στιγμιότυπο με headless chromium (σκοτεινό θέμα: `--blink-settings=preferredColorScheme=0`), π.χ.
 `chromium --headless=new --no-sandbox --window-size=1400,900 --virtual-time-budget=25000 --screenshot=<png> "http://localhost:5173/#/area/demo-polygon"`.
